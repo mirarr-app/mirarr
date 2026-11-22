@@ -12,7 +12,7 @@ android/app/.cxx/
 .svn/
 migrate_working_dir/
 .env
-
+scripts/
 # IntelliJ related
 *.iml
 *.ipr
