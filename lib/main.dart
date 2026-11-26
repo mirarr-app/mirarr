@@ -30,7 +30,7 @@ void main() async {
 
   // Theme/region load asynchronously in their constructors and notify when ready.
   final themeProvider = ThemeProvider(AppThemes.orangeTheme);
-  final regionProvider = RegionProvider('worldwide');
+  final regionProvider = RegionProvider();
   final supabaseProvider = SupabaseProvider();
 
   runApp(

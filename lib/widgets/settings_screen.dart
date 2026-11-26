@@ -756,43 +756,74 @@ class _SettingsPageState extends State<SettingsPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Consumer<RegionProvider>(
                 builder: (context, regionProvider, child) {
-                  return DropdownButtonFormField<String>(
-                    dropdownColor: colorScheme.surfaceContainerHigh,
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: colorScheme.surfaceContainerHigh,
-                      labelText: 'Select Region',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
+                  final effectiveLabel =
+                      regionProvider.currentRegion == Region.iran
+                          ? 'Iran'
+                          : 'Worldwide';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        key: ValueKey(regionProvider.selectedRegion),
+                        dropdownColor: colorScheme.surfaceContainerHigh,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: colorScheme.surfaceContainerHigh,
+                          labelText: 'Select Region',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          labelStyle: TextStyle(color: colorScheme.primary),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide(
+                                color:
+                                    colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide:
+                                BorderSide(color: colorScheme.primary, width: 2),
+                          ),
+                        ),
+                        initialValue: regionProvider.selectedRegion,
+                        style:
+                            TextStyle(color: colorScheme.onSurface, fontSize: 16),
+                        items: [
+                          DropdownMenuItem<String>(
+                            value: Region.auto,
+                            child: Text('From time zone',
+                                style: TextStyle(color: colorScheme.onSurface)),
+                          ),
+                          DropdownMenuItem<String>(
+                            value: Region.iran,
+                            child: Text('Iran',
+                                style: TextStyle(color: colorScheme.onSurface)),
+                          ),
+                          DropdownMenuItem<String>(
+                            value: Region.worldwide,
+                            child: Text('Worldwide',
+                                style: TextStyle(color: colorScheme.onSurface)),
+                          ),
+                        ],
+                        onChanged: (String? newValue) {
+                          if (newValue != null) {
+                            Provider.of<RegionProvider>(context, listen: false)
+                                .setRegion(newValue);
+                          }
+                        },
                       ),
-                      labelStyle: TextStyle(color: colorScheme.primary),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide(color: colorScheme.primary, width: 2),
-                      ),
-                    ),
-                    initialValue: regionProvider.currentRegion,
-                    style: TextStyle(color: colorScheme.onSurface, fontSize: 16),
-                    items: [
-                      DropdownMenuItem<String>(
-                        value: 'iran',
-                        child: Text('Iran', style: TextStyle(color: colorScheme.onSurface)),
-                      ),
-                      DropdownMenuItem<String>(
-                        value: 'worldwide',
-                        child: Text('Worldwide', style: TextStyle(color: colorScheme.onSurface)),
-                      ),
+                      if (regionProvider.selectedRegion == Region.auto)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 12, top: 8),
+                          child: Text(
+                            'Active region: $effectiveLabel (detected from device time zone)',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
                     ],
-                    onChanged: (String? newValue) {
-                      if (newValue != null) {
-                        Provider.of<RegionProvider>(context, listen: false)
-                            .setRegion(newValue);
-                      }
-                    },
                   );
                 },
               ),
