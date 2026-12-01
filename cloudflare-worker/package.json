@@ -1,0 +1,15 @@
+{
+  "name": "mirarr-sync-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker + D1 sync backend for Mirarr watch history",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/worker.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

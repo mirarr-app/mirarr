@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:Mirarr/database/watch_history_sync_hooks.dart';
 import 'package:Mirarr/models/watch_history_model.dart';
 
 const String _databaseName = 'watch_history.db';
@@ -66,35 +67,61 @@ class WatchHistoryDatabase {
     return isolate.send(operation, arguments);
   }
 
-  Future<int> insertWatchHistoryItem(WatchHistoryItem item) async {
-    return await _request(_Operation.insert, [item]) as int;
+  Future<int> insertWatchHistoryItem(WatchHistoryItem item,
+      {bool trackSync = true}) async {
+    final rowId = await _request(_Operation.insert, [item]) as int;
+    if (trackSync) {
+      WatchHistorySyncHooks.notifyUpserted([item]);
+    }
+    return rowId;
   }
 
-  Future<void> importWatchHistory(List<WatchHistoryItem> items) async {
+  Future<void> importWatchHistory(List<WatchHistoryItem> items,
+      {bool trackSync = true}) async {
     await _request(_Operation.import, [items]);
+    if (trackSync && items.isNotEmpty) {
+      WatchHistorySyncHooks.notifyUpserted(items);
+    }
   }
 
-  Future<void> updateWatchHistoryItem(WatchHistoryItem item) async {
+  Future<void> updateWatchHistoryItem(WatchHistoryItem item,
+      {bool trackSync = true}) async {
     await _request(_Operation.update, [item]);
+    if (trackSync) {
+      WatchHistorySyncHooks.notifyUpserted([item]);
+    }
   }
 
-  Future<void> deleteWatchHistoryItem(int id) async {
-    await _request(_Operation.delete, [id]);
+  Future<void> deleteWatchHistoryItem(int id, {bool trackSync = true}) async {
+    final deleted = (await _request(_Operation.delete, [id]) as List)
+        .cast<WatchHistoryItem>();
+    if (trackSync && deleted.isNotEmpty) {
+      WatchHistorySyncHooks.notifyDeleted(deleted);
+    }
   }
 
   /// Inserts (or updates) many show episodes in one isolate round-trip.
   ///
   /// Uses a single `BEGIN`/`COMMIT` and one prepared INSERT statement so marking
   /// a long-running series does not pay per-episode IPC and prepare overhead.
-  Future<void> addShowEpisodesBatch(List<WatchHistoryItem> items) async {
+  Future<void> addShowEpisodesBatch(List<WatchHistoryItem> items,
+      {bool trackSync = true}) async {
     if (items.isEmpty) return;
     await _request(_Operation.insertBatch, [items]);
+    if (trackSync) {
+      WatchHistorySyncHooks.notifyUpserted(items);
+    }
   }
 
   /// Deletes many watch-history rows in one isolate round-trip.
-  Future<void> deleteWatchHistoryItemsBatch(List<int> ids) async {
+  Future<void> deleteWatchHistoryItemsBatch(List<int> ids,
+      {bool trackSync = true}) async {
     if (ids.isEmpty) return;
-    await _request(_Operation.deleteBatch, [ids]);
+    final deleted = (await _request(_Operation.deleteBatch, [ids]) as List)
+        .cast<WatchHistoryItem>();
+    if (trackSync && deleted.isNotEmpty) {
+      WatchHistorySyncHooks.notifyDeleted(deleted);
+    }
   }
 
   Future<List<WatchHistoryItem>> getAllWatchHistory() async {
@@ -476,12 +503,18 @@ Object? _runRequest(Database db, _Request request) {
       return null;
 
     case _Operation.delete:
-      db.execute('DELETE FROM $_tableName WHERE id = ?', [arguments[0]]);
-      return null;
+      final deleted = _selectItems(
+        db,
+        'SELECT * FROM $_tableName WHERE id = ?',
+        [arguments[0]],
+      );
+      if (deleted.isNotEmpty) {
+        db.execute('DELETE FROM $_tableName WHERE id = ?', [arguments[0]]);
+      }
+      return deleted;
 
     case _Operation.deleteBatch:
-      _deleteItemsBatch(db, (arguments[0] as List).cast<int>());
-      return null;
+      return _deleteItemsBatch(db, (arguments[0] as List).cast<int>());
 
     case _Operation.getAll:
       return _selectItems(
@@ -647,19 +680,27 @@ void _insertItemsBatch(Database db, List<WatchHistoryItem> items) {
   }
 }
 
-void _deleteItemsBatch(Database db, List<int> ids) {
+List<WatchHistoryItem> _deleteItemsBatch(Database db, List<int> ids) {
+  final deleted = <WatchHistoryItem>[];
   db.execute('BEGIN TRANSACTION');
-  final statement = db.prepare('DELETE FROM $_tableName WHERE id = ?');
+  final selectStatement = db.prepare('SELECT * FROM $_tableName WHERE id = ?');
+  final deleteStatement = db.prepare('DELETE FROM $_tableName WHERE id = ?');
   try {
     for (final id in ids) {
-      statement.execute([id]);
+      final rows = selectStatement.select([id]);
+      for (final row in rows) {
+        deleted.add(WatchHistoryItem.fromMap(row));
+      }
+      deleteStatement.execute([id]);
     }
     db.execute('COMMIT');
+    return deleted;
   } catch (_) {
     db.execute('ROLLBACK');
     rethrow;
   } finally {
-    statement.dispose();
+    selectStatement.dispose();
+    deleteStatement.dispose();
   }
 }
 

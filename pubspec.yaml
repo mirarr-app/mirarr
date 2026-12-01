@@ -31,7 +31,6 @@ dependencies:
   sqlite3: ^2.7.6
   sqlite3_flutter_libs: ^0.5.0
   path: ^1.8.3
-  supabase_flutter: ^2.9.0
   file_picker: ^11.0.2
   device_info_plus: ^10.1.2
   skeletonizer: ^2.1.3

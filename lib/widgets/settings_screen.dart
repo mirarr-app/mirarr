@@ -1,7 +1,7 @@
 import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/functions/themeprovider_class.dart';
-import 'package:Mirarr/functions/supabase_provider.dart';
-import 'package:Mirarr/services/supabase_sync_service.dart';
+import 'package:Mirarr/functions/cloudflare_provider.dart';
+import 'package:Mirarr/services/cloudflare_sync_service.dart';
 import 'package:Mirarr/functions/platform_helper.dart';
 import 'package:Mirarr/widgets/custom_divider.dart';
 import 'package:Mirarr/widgets/m3_expressive_spinner.dart';
@@ -30,144 +30,252 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final TextEditingController _supabaseUrlController = TextEditingController();
-  final TextEditingController _supabaseAnonKeyController = TextEditingController();
+  final TextEditingController _workerUrlController = TextEditingController();
+  final TextEditingController _workerPasswordController = TextEditingController();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  bool _isSyncing = false;
-  Map<String, dynamic>? _syncStatus;
+  bool _obscurePassword = true;
+  bool _isSavingConfig = false;
+  SyncStatusResult? _syncStatus;
 
   @override
   void initState() {
     super.initState();
     // Initialize controllers with current values
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final supabaseProvider = Provider.of<SupabaseProvider>(context, listen: false);
-      _supabaseUrlController.text = supabaseProvider.supabaseUrl ?? '';
-      _supabaseAnonKeyController.text = supabaseProvider.supabaseAnonKey ?? '';
+      if (!mounted) return;
+      final cloudflareProvider =
+          Provider.of<CloudflareProvider>(context, listen: false);
+      _workerUrlController.text = cloudflareProvider.workerUrl ?? '';
+      _workerPasswordController.text = cloudflareProvider.password ?? '';
       _loadSyncStatus();
     });
   }
 
   @override
   void dispose() {
-    _supabaseUrlController.dispose();
-    _supabaseAnonKeyController.dispose();
+    _workerUrlController.dispose();
+    _workerPasswordController.dispose();
     super.dispose();
   }
 
-  void _loadSyncStatus() async {
-    final supabaseProvider = Provider.of<SupabaseProvider>(context, listen: false);
-    if (supabaseProvider.isConfigured) {
-      final syncService = SupabaseSyncService(supabaseProvider.client);
-      final status = await syncService.getSyncStatus();
-      setState(() {
-        _syncStatus = status;
-      });
+  Future<void> _loadSyncStatus() async {
+    final cloudflareProvider =
+        Provider.of<CloudflareProvider>(context, listen: false);
+    if (cloudflareProvider.isConfigured) {
+      final status = await cloudflareProvider.getSyncStatus();
+      if (mounted) {
+        setState(() {
+          _syncStatus = status;
+        });
+      }
     }
   }
 
-  void _saveSupabaseConfig() async {
+  void _saveCloudflareConfig() async {
+    if (_isSavingConfig) return;
     if (_formKey.currentState!.validate()) {
-      final supabaseProvider = Provider.of<SupabaseProvider>(context, listen: false);
-      await supabaseProvider.setSupabaseConfig(
-        _supabaseUrlController.text.trim().isEmpty ? null : _supabaseUrlController.text.trim(),
-        _supabaseAnonKeyController.text.trim().isEmpty ? null : _supabaseAnonKeyController.text.trim(),
-      );
+      final cloudflareProvider =
+          Provider.of<CloudflareProvider>(context, listen: false);
+      final urlText = _workerUrlController.text.trim();
+      final passwordText = _workerPasswordController.text;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            supabaseProvider.isConfigured
-              ? 'Supabase configuration saved successfully!'
-              : 'Supabase configuration cleared',
+      setState(() {
+        _isSavingConfig = true;
+      });
+
+      try {
+        await cloudflareProvider.setConfig(
+          urlText.isEmpty ? null : urlText,
+          passwordText.isEmpty ? null : passwordText,
+        );
+
+        if (!cloudflareProvider.isConfigured) {
+          if (!mounted) return;
+          setState(() {
+            _syncStatus = null;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('Cloudflare Sync configuration cleared'),
+              backgroundColor: Theme.of(context).primaryColor,
+            ),
+          );
+          return;
+        }
+
+        final status = await cloudflareProvider.getSyncStatus();
+        if (!mounted) return;
+        setState(() {
+          _syncStatus = status;
+        });
+
+        final String message;
+        final Color bgColor;
+        if (status != null && status.authFailed) {
+          message =
+              'Saved locally, but the worker rejected the password (401 Unauthorized).';
+          bgColor = Colors.red;
+        } else if (status != null && !status.isReachable) {
+          message =
+              'Configuration saved, but could not reach the Cloudflare Worker.';
+          bgColor = Colors.orange;
+        } else if (status != null && status.errorMessage != null) {
+          message = 'Configuration saved, worker error: ${status.errorMessage}';
+          bgColor = Colors.red;
+        } else {
+          message = 'Cloudflare Worker connected successfully!';
+          bgColor = Colors.green;
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: bgColor,
           ),
-          backgroundColor: Theme.of(context).primaryColor,
-        ),
-      );
-
-      // Reload sync status after configuration change
-      _loadSyncStatus();
+        );
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isSavingConfig = false;
+          });
+        }
+      }
     }
   }
 
-  void _clearSupabaseConfig() async {
-    final supabaseProvider = Provider.of<SupabaseProvider>(context, listen: false);
-    await supabaseProvider.clearSupabaseConfig();
-    _supabaseUrlController.clear();
-    _supabaseAnonKeyController.clear();
+  void _clearCloudflareConfig() async {
+    final cloudflareProvider =
+        Provider.of<CloudflareProvider>(context, listen: false);
+    await cloudflareProvider.clearConfig();
+    _workerUrlController.clear();
+    _workerPasswordController.clear();
 
+    if (!mounted) return;
     setState(() {
       _syncStatus = null;
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Supabase configuration cleared'),
+        content: const Text('Cloudflare Sync configuration cleared'),
         backgroundColor: Theme.of(context).primaryColor,
       ),
     );
   }
 
-  void _uploadWatchHistory() async {
-    final supabaseProvider = Provider.of<SupabaseProvider>(context, listen: false);
-    if (!supabaseProvider.isConfigured) return;
+  void _syncWatchHistory() async {
+    final cloudflareProvider =
+        Provider.of<CloudflareProvider>(context, listen: false);
+    if (!cloudflareProvider.isConfigured) return;
 
-    setState(() {
-      _isSyncing = true;
-    });
+    final result = await cloudflareProvider.syncNow();
+    if (!mounted) return;
 
-    final syncService = SupabaseSyncService(supabaseProvider.client);
-    final success = await syncService.uploadWatchHistory();
-
-    setState(() {
-      _isSyncing = false;
-    });
+    final String message;
+    if (result.success) {
+      if (result.uploadedCount == 0 &&
+          result.downloadedCount == 0 &&
+          result.deletedLocallyCount == 0) {
+        message = 'Watch history is already up to date!';
+      } else {
+        message =
+            'Synced! Uploaded ${result.uploadedCount}, downloaded ${result.downloadedCount}, removed ${result.deletedLocallyCount}.';
+      }
+    } else if (result.authFailed) {
+      message = 'Authentication failed. Check your Worker password.';
+    } else {
+      message = result.errorMessage ??
+          'Failed to sync watch history. Check your connection and Cloudflare setup.';
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          success
-            ? 'Watch history uploaded successfully!'
-            : 'Failed to sync watch history. Check your connection. Make sure you have configured Supabase correctly. Read the documentation for more information.',
-        ),
-        backgroundColor: success ? Colors.green : Colors.red,
+        content: Text(message),
+        backgroundColor: result.success ? Colors.green : Colors.red,
       ),
     );
 
-    if (success) {
-      _loadSyncStatus();
+    if (result.success) {
+      await _loadSyncStatus();
     }
   }
 
-  void _downloadWatchHistory() async {
-    final supabaseProvider = Provider.of<SupabaseProvider>(context, listen: false);
-    if (!supabaseProvider.isConfigured) return;
+  void _forceUploadWatchHistory() async {
+    final cloudflareProvider =
+        Provider.of<CloudflareProvider>(context, listen: false);
+    if (!cloudflareProvider.isConfigured) return;
 
-    setState(() {
-      _isSyncing = true;
-    });
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Force Upload to Cloudflare'),
+        content: const Text(
+          'This will update the remote Cloudflare D1 database to match this device. Items deleted locally will be marked deleted for other devices.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Force Upload'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
 
-    final syncService = SupabaseSyncService(supabaseProvider.client);
-    final success = await syncService.downloadWatchHistory();
-
-    setState(() {
-      _isSyncing = false;
-    });
+    final result = await cloudflareProvider.forceUpload();
+    if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          success
-            ? 'Watch history downloaded successfully!'
-            : 'Failed to sync watch history. Check your connection. Make sure you have configured Supabase correctly. Read the documentation for more information.',
+          result.success
+              ? 'Watch history uploaded successfully (${result.uploadedCount} changes)!'
+              : (result.errorMessage ??
+                  'Failed to upload watch history to Cloudflare.'),
         ),
-        backgroundColor: success ? Colors.green : Colors.red,
+        backgroundColor: result.success ? Colors.green : Colors.red,
       ),
     );
 
-    if (success) {
-      _loadSyncStatus();
+    if (result.success) {
+      await _loadSyncStatus();
     }
+  }
+
+  void _forceDownloadWatchHistory() async {
+    final cloudflareProvider =
+        Provider.of<CloudflareProvider>(context, listen: false);
+    if (!cloudflareProvider.isConfigured) return;
+
+    final result = await cloudflareProvider.forceDownload();
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.success
+              ? 'Downloaded and merged ${result.downloadedCount} item(s)!'
+              : (result.errorMessage ??
+                  'Failed to download watch history from Cloudflare.'),
+        ),
+        backgroundColor: result.success ? Colors.green : Colors.red,
+      ),
+    );
+
+    if (result.success) {
+      await _loadSyncStatus();
+    }
+  }
+
+  String _formatLastSync(DateTime dt) {
+    final local = dt.toLocal();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')} $hh:$mm';
   }
 
   @override
@@ -201,11 +309,11 @@ class _SettingsPageState extends State<SettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Supabase Configuration Section
+            // Cloudflare Sync Configuration Section
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(
-                'Supabase Configuration',
+                'Cloudflare Sync',
                 style: theme.textTheme.titleLarge?.copyWith(
                   color: colorScheme.primary,
                   fontWeight: FontWeight.bold,
@@ -215,15 +323,15 @@ class _SettingsPageState extends State<SettingsPage> {
             const CustomDivider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Consumer<SupabaseProvider>(
-                builder: (context, supabaseProvider, child) {
+              child: Consumer<CloudflareProvider>(
+                builder: (context, cloudflareProvider, child) {
                   return Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Configure your Supabase project to sync your watch history across devices. Configuration is saved locally.',
+                          'Configure your Cloudflare Worker and D1 database to sync your watch history across devices. Your worker URL and password are saved locally.',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                             height: 1.4,
@@ -231,10 +339,10 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
-                          controller: _supabaseUrlController,
+                          controller: _workerUrlController,
                           decoration: InputDecoration(
-                            labelText: 'Supabase URL',
-                            hintText: 'https://your-project.supabase.co',
+                            labelText: 'Cloudflare Worker URL',
+                            hintText: 'https://mirarr-sync.your-subdomain.workers.dev',
                             filled: true,
                             fillColor: colorScheme.surfaceContainerHigh,
                             labelStyle: TextStyle(color: colorScheme.primary),
@@ -249,29 +357,46 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                           ),
                           style: TextStyle(color: colorScheme.onSurface),
+                          keyboardType: TextInputType.url,
                           validator: (value) {
-                            if (value != null && value.isNotEmpty) {
-                              final uri = Uri.tryParse(value);
-                              if (uri == null) {
-                                return 'Please enter a valid URL';
-                              }
-                              if (!value.contains('supabase.co')) {
-                                return 'Please enter a valid Supabase URL';
-                              }
+                            final trimmed = value?.trim() ?? '';
+                            final hasPassword =
+                                _workerPasswordController.text.isNotEmpty;
+                            if (trimmed.isEmpty &&
+                                (hasPassword ||
+                                    !cloudflareProvider.isConfigured)) {
+                              return 'Please enter your Cloudflare Worker URL';
+                            }
+                            if (trimmed.isNotEmpty &&
+                                !CloudflareSyncService.isValidWorkerUrl(trimmed)) {
+                              return 'Please enter a valid http(s) Worker URL';
                             }
                             return null;
                           },
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
-                          controller: _supabaseAnonKeyController,
+                          controller: _workerPasswordController,
                           decoration: InputDecoration(
-                            labelText: 'Supabase Anon Key',
-                            hintText: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+                            labelText: 'Worker Password',
+                            hintText: 'Enter the SYNC_PASSWORD set on your Worker',
                             filled: true,
                             fillColor: colorScheme.surfaceContainerHigh,
                             labelStyle: TextStyle(color: colorScheme.primary),
                             hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_rounded
+                                    : Icons.visibility_off_rounded,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _obscurePassword = !_obscurePassword;
+                                });
+                              },
+                            ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(24),
                               borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
@@ -282,12 +407,17 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                           ),
                           style: TextStyle(color: colorScheme.onSurface),
-                          obscureText: true,
+                          obscureText: _obscurePassword,
                           validator: (value) {
-                            if (value != null && value.isNotEmpty) {
-                              if (value.length < 50) {
-                                return 'Anon key seems too short';
-                              }
+                            final hasUrl =
+                                _workerUrlController.text.trim().isNotEmpty;
+                            if (hasUrl && (value == null || value.isEmpty)) {
+                              return 'Please enter the Worker password';
+                            }
+                            if (value != null &&
+                                CloudflareSyncService.hasInvalidControlChars(
+                                    value)) {
+                              return 'Worker password cannot contain line breaks';
                             }
                             return null;
                           },
@@ -298,7 +428,10 @@ class _SettingsPageState extends State<SettingsPage> {
                           runSpacing: 8,
                           children: [
                             FilledButton(
-                              onPressed: _saveSupabaseConfig,
+                              onPressed: (cloudflareProvider.isSyncing ||
+                                      _isSavingConfig)
+                                  ? null
+                                  : _saveCloudflareConfig,
                               style: FilledButton.styleFrom(
                                 backgroundColor: colorScheme.primary,
                                 foregroundColor: colorScheme.onPrimary,
@@ -306,10 +439,15 @@ class _SettingsPageState extends State<SettingsPage> {
                                   borderRadius: BorderRadius.circular(24),
                                 ),
                               ),
-                              child: const Text('Save Configuration'),
+                              child: _isSavingConfig
+                                  ? const Text('Connecting...')
+                                  : const Text('Save Configuration'),
                             ),
                             OutlinedButton(
-                              onPressed: _clearSupabaseConfig,
+                              onPressed: (cloudflareProvider.isSyncing ||
+                                      _isSavingConfig)
+                                  ? null
+                                  : _clearCloudflareConfig,
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: colorScheme.onSurface,
                                 side: BorderSide(color: colorScheme.outlineVariant),
@@ -322,24 +460,61 @@ class _SettingsPageState extends State<SettingsPage> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        if (supabaseProvider.isConfigured)
-                          const Padding(
-                            padding: EdgeInsets.all(8.0),
+                        if (cloudflareProvider.isConfigured)
+                          Padding(
+                            padding: const EdgeInsets.all(8.0),
                             child: Row(
                               children: [
-                                Icon(Icons.check_circle_rounded, color: Colors.greenAccent, size: 20),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Supabase configured successfully',
-                                  style: TextStyle(color: Colors.greenAccent, fontSize: 14),
+                                Icon(
+                                  cloudflareProvider.lastAuthFailed
+                                      ? Icons.error_rounded
+                                      : Icons.check_circle_rounded,
+                                  color: cloudflareProvider.lastAuthFailed
+                                      ? Colors.redAccent
+                                      : Colors.greenAccent,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    cloudflareProvider.lastAuthFailed
+                                        ? 'Worker password was rejected (401 Unauthorized)'
+                                        : 'Cloudflare Worker configured',
+                                    style: TextStyle(
+                                      color: cloudflareProvider.lastAuthFailed
+                                          ? Colors.redAccent
+                                          : Colors.greenAccent,
+                                      fontSize: 14,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
 
                         // Sync Section
-                        if (supabaseProvider.isConfigured) ...[
-                          const SizedBox(height: 24),
+                        if (cloudflareProvider.isConfigured) ...[
+                          const SizedBox(height: 16),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              'Auto-sync between devices',
+                              style: TextStyle(
+                                color: colorScheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Automatically sync on startup and whenever watch history changes.',
+                              style: TextStyle(
+                                color: colorScheme.onSurfaceVariant,
+                                fontSize: 12,
+                              ),
+                            ),
+                            value: cloudflareProvider.autoSyncEnabled,
+                            onChanged: cloudflareProvider.setAutoSync,
+                          ),
+                          const SizedBox(height: 12),
                           Text(
                             'Sync Watch History',
                             style: theme.textTheme.titleMedium?.copyWith(
@@ -350,6 +525,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           const SizedBox(height: 12),
                           if (_syncStatus != null) ...[
                             Container(
+                              width: double.infinity,
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
                                 color: colorScheme.surfaceContainerHigh,
@@ -368,43 +544,83 @@ class _SettingsPageState extends State<SettingsPage> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    'Local items: ${_syncStatus!['local_count']}',
+                                    'Local items: ${_syncStatus!.localCount}',
                                     style: TextStyle(color: colorScheme.onSurface),
                                   ),
                                   Text(
-                                    'Remote items: ${_syncStatus!['remote_count']}',
+                                    _syncStatus!.authFailed
+                                        ? 'Remote items: authentication failed'
+                                        : _syncStatus!.isReachable
+                                            ? 'Remote items: ${_syncStatus!.remoteCount}'
+                                            : 'Remote items: worker unreachable',
                                     style: TextStyle(color: colorScheme.onSurface),
                                   ),
+                                  if (cloudflareProvider.lastSyncAt != null)
+                                    Text(
+                                      'Last synced: ${_formatLastSync(cloudflareProvider.lastSyncAt!)}',
+                                      style: TextStyle(
+                                        color: colorScheme.onSurfaceVariant,
+                                        fontSize: 12,
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
                             const SizedBox(height: 12),
                           ],
 
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 4),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             children: [
                               FilledButton.icon(
-                                onPressed: _isSyncing ? null : _uploadWatchHistory,
-                                icon: const Icon(Icons.cloud_upload_rounded, size: 18),
-                                label: const Text('Upload'),
+                                onPressed: cloudflareProvider.isSyncing
+                                    ? null
+                                    : _syncWatchHistory,
+                                icon: cloudflareProvider.isSyncing
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: M3ExpressiveSpinner(size: 16),
+                                      )
+                                    : const Icon(Icons.sync_rounded, size: 18),
+                                label: Text(
+                                  cloudflareProvider.isSyncing
+                                      ? 'Syncing...'
+                                      : 'Sync Now',
+                                ),
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: Colors.blueAccent,
-                                  foregroundColor: Colors.white,
+                                  backgroundColor: colorScheme.primary,
+                                  foregroundColor: colorScheme.onPrimary,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(24),
                                   ),
                                 ),
                               ),
-                              FilledButton.icon(
-                                onPressed: _isSyncing ? null : _downloadWatchHistory,
+                              OutlinedButton.icon(
+                                onPressed: cloudflareProvider.isSyncing
+                                    ? null
+                                    : _forceUploadWatchHistory,
+                                icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+                                label: const Text('Force Upload'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: colorScheme.onSurface,
+                                  side: BorderSide(color: colorScheme.outlineVariant),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: cloudflareProvider.isSyncing
+                                    ? null
+                                    : _forceDownloadWatchHistory,
                                 icon: const Icon(Icons.cloud_download_rounded, size: 18),
-                                label: const Text('Download'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: Colors.greenAccent[700],
-                                  foregroundColor: Colors.white,
+                                label: const Text('Force Download'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: colorScheme.onSurface,
+                                  side: BorderSide(color: colorScheme.outlineVariant),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(24),
                                   ),
@@ -424,9 +640,9 @@ class _SettingsPageState extends State<SettingsPage> {
               child: ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                 tileColor: colorScheme.surfaceContainerHigh,
-                title: Text('Documentation', style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold)),
+                title: Text('Cloudflare Setup Guide', style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold)),
                 onTap: () {
-                  launchUrl(Uri.parse('https://github.com/mirarr-app/mirarr/blob/main/SUPABASE_SETUP.md'));
+                  launchUrl(Uri.parse('https://github.com/mirarr-app/mirarr/blob/main/CLOUDFLARE_SETUP.md'));
                 },
                 trailing: Icon(Icons.arrow_forward_ios_rounded, color: colorScheme.primary, size: 18),
               ),
@@ -1557,8 +1773,10 @@ class _SettingsPageState extends State<SettingsPage> {
         allowedExtensions: ['db'],
         cancelUploadOnWindowBlur: false,
       );
-      if (result == null || result.files.isEmpty) return;
+      if (result == null || result.files.isEmpty || !mounted) return;
 
+      final cloudflareProvider =
+          Provider.of<CloudflareProvider>(context, listen: false);
       final file = result.files.first;
       final documentsDirectory = await getApplicationDocumentsDirectory();
       final dbPath = p.join(documentsDirectory.path, 'watch_history.db');
@@ -1579,6 +1797,12 @@ class _SettingsPageState extends State<SettingsPage> {
           );
         }
         return;
+      }
+
+      await cloudflareProvider.onLocalDatabaseReplaced();
+
+      if (mounted) {
+        await _loadSyncStatus();
       }
 
       if (mounted) {
