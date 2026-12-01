@@ -642,7 +642,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 tileColor: colorScheme.surfaceContainerHigh,
                 title: Text('Cloudflare Setup Guide', style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold)),
                 onTap: () {
-                  launchUrl(Uri.parse('https://github.com/mirarr-app/mirarr/blob/main/CLOUDFLARE_SETUP.md'));
+                  launchUrl(Uri.parse('https://github.com/parsamrrelax/mirarr/blob/main/CLOUDFLARE_SETUP.md'));
                 },
                 trailing: Icon(Icons.arrow_forward_ios_rounded, color: colorScheme.primary, size: 18),
               ),
