@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:Mirarr/database/watch_history_sync_hooks.dart';
 import 'package:Mirarr/models/watch_history_model.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:hive_flutter/hive_flutter.dart';
@@ -86,8 +87,9 @@ class WatchHistoryDatabase {
     return max;
   }
 
-  Future<int> insertWatchHistoryItem(WatchHistoryItem item) {
-    return _serialize(() async {
+  Future<int> insertWatchHistoryItem(WatchHistoryItem item,
+      {bool trackSync = true}) async {
+    final id = await _serialize(() async {
       final box = await webBox;
       await _ensureCache();
       final existing = _cachedByKey![_itemKey(item)];
@@ -101,10 +103,15 @@ class WatchHistoryDatabase {
       _invalidateCache();
       return newItem.id!;
     });
+    if (trackSync) {
+      WatchHistorySyncHooks.notifyUpserted([item]);
+    }
+    return id;
   }
 
-  Future<void> importWatchHistory(List<WatchHistoryItem> items) {
-    return _serialize(() async {
+  Future<void> importWatchHistory(List<WatchHistoryItem> items,
+      {bool trackSync = true}) async {
+    await _serialize(() async {
       final box = await webBox;
 
       // Existing entries keyed the same way the rest of this class keys them,
@@ -141,16 +148,24 @@ class WatchHistoryDatabase {
         _invalidateCache();
       }
     });
+    if (trackSync && items.isNotEmpty) {
+      WatchHistorySyncHooks.notifyUpserted(items);
+    }
   }
 
-  Future<void> updateWatchHistoryItem(WatchHistoryItem item) =>
-      _serialize(() => _writeUpdate(item));
+  Future<void> updateWatchHistoryItem(WatchHistoryItem item,
+      {bool trackSync = true}) async {
+    final updated = await _serialize(() => _writeUpdate(item));
+    if (trackSync && updated) {
+      WatchHistorySyncHooks.notifyUpserted([item]);
+    }
+  }
 
-  Future<void> _writeUpdate(WatchHistoryItem item) async {
+  Future<bool> _writeUpdate(WatchHistoryItem item) async {
     final box = await webBox;
     await _ensureCache();
     final existing = _cachedByKey![_itemKey(item)];
-    if (existing?.id == null) return;
+    if (existing?.id == null) return false;
 
     final keyToUpdate = existing!.id!;
     final updatedItem = WatchHistoryItem(
@@ -168,28 +183,47 @@ class WatchHistoryDatabase {
     );
     await box.put(keyToUpdate, updatedItem.toMap());
     _invalidateCache();
+    return true;
   }
 
-  Future<void> deleteWatchHistoryItem(int id) {
-    return _serialize(() async {
+  Future<void> deleteWatchHistoryItem(int id, {bool trackSync = true}) async {
+    final deleted = await _serialize(() async {
       final box = await webBox;
+      final existing = _parse(box.get(id));
       await box.delete(id);
       _invalidateCache();
+      return existing;
     });
+    if (trackSync && deleted != null) {
+      WatchHistorySyncHooks.notifyDeleted([deleted]);
+    }
   }
 
-  Future<void> addShowEpisodesBatch(List<WatchHistoryItem> items) async {
+  Future<void> addShowEpisodesBatch(List<WatchHistoryItem> items,
+      {bool trackSync = true}) async {
     if (items.isEmpty) return;
-    await importWatchHistory(items);
+    await importWatchHistory(items, trackSync: trackSync);
   }
 
-  Future<void> deleteWatchHistoryItemsBatch(List<int> ids) {
-    if (ids.isEmpty) return Future.value();
-    return _serialize(() async {
+  Future<void> deleteWatchHistoryItemsBatch(List<int> ids,
+      {bool trackSync = true}) async {
+    if (ids.isEmpty) return;
+    final deleted = await _serialize(() async {
       final box = await webBox;
+      final removed = <WatchHistoryItem>[];
+      for (final id in ids) {
+        final existing = _parse(box.get(id));
+        if (existing != null) {
+          removed.add(existing);
+        }
+      }
       await box.deleteAll(ids);
       _invalidateCache();
+      return removed;
     });
+    if (trackSync && deleted.isNotEmpty) {
+      WatchHistorySyncHooks.notifyDeleted(deleted);
+    }
   }
 
   Future<List<WatchHistoryItem>> getAllWatchHistory() async {

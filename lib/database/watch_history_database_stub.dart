@@ -1,13 +1,13 @@
 import 'package:Mirarr/models/watch_history_model.dart';
 
 class WatchHistoryDatabase {
-  Future<int> insertWatchHistoryItem(WatchHistoryItem item) => throw UnimplementedError();
-  Future<void> importWatchHistory(List<WatchHistoryItem> items) => throw UnimplementedError();
-  Future<void> updateWatchHistoryItem(WatchHistoryItem item) => throw UnimplementedError();
-  Future<void> deleteWatchHistoryItem(int id) => throw UnimplementedError();
-  Future<void> addShowEpisodesBatch(List<WatchHistoryItem> items) =>
+  Future<int> insertWatchHistoryItem(WatchHistoryItem item, {bool trackSync = true}) => throw UnimplementedError();
+  Future<void> importWatchHistory(List<WatchHistoryItem> items, {bool trackSync = true}) => throw UnimplementedError();
+  Future<void> updateWatchHistoryItem(WatchHistoryItem item, {bool trackSync = true}) => throw UnimplementedError();
+  Future<void> deleteWatchHistoryItem(int id, {bool trackSync = true}) => throw UnimplementedError();
+  Future<void> addShowEpisodesBatch(List<WatchHistoryItem> items, {bool trackSync = true}) =>
       throw UnimplementedError();
-  Future<void> deleteWatchHistoryItemsBatch(List<int> ids) =>
+  Future<void> deleteWatchHistoryItemsBatch(List<int> ids, {bool trackSync = true}) =>
       throw UnimplementedError();
   Future<List<WatchHistoryItem>> getAllWatchHistory() => throw UnimplementedError();
   Future<List<WatchHistoryItem>> getWatchedMovies() => throw UnimplementedError();

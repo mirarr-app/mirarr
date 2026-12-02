@@ -21,6 +21,7 @@ import 'package:Mirarr/models/watch_history_model.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:Mirarr/functions/get_base_url.dart';
 import 'package:Mirarr/functions/regionprovider_class.dart';
+import 'package:Mirarr/functions/cloudflare_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:Mirarr/functions/navigation_provider.dart';
 import 'package:intl/intl.dart';
@@ -34,7 +35,9 @@ class ShelfPage extends StatefulWidget {
 
 class _ShelfPageState extends State<ShelfPage> {
   int _lastIndex = -1;
+  int _lastSyncGeneration = 0;
   late final NavigationProvider _nav;
+  CloudflareProvider? _cloudflare;
 
   Future<void> _navigateToMovie(String title, int id) async {
     await Navigator.push(
@@ -105,7 +108,23 @@ class _ShelfPageState extends State<ShelfPage> {
     super.initState();
     _nav = context.read<NavigationProvider>()..addListener(_onNavChanged);
     _lastIndex = _nav.currentIndex;
+    try {
+      _cloudflare = context.read<CloudflareProvider>();
+      _lastSyncGeneration = _cloudflare!.syncGeneration;
+      _cloudflare!.addListener(_onCloudflareChanged);
+    } catch (_) {
+      _cloudflare = null;
+    }
     _loadWatchHistory();
+  }
+
+  void _onCloudflareChanged() {
+    final cloudflare = _cloudflare;
+    if (cloudflare == null || !mounted) return;
+    if (cloudflare.syncGeneration != _lastSyncGeneration) {
+      _lastSyncGeneration = cloudflare.syncGeneration;
+      _loadWatchHistory();
+    }
   }
 
   void _onNavChanged() {
@@ -117,6 +136,7 @@ class _ShelfPageState extends State<ShelfPage> {
 
   @override
   void dispose() {
+    _cloudflare?.removeListener(_onCloudflareChanged);
     _nav.removeListener(_onNavChanged);
     _movieSearchController.dispose();
     _showSearchController.dispose();
