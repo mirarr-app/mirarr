@@ -27,7 +27,9 @@ import 'package:Mirarr/functions/navigation_provider.dart';
 import 'package:intl/intl.dart';
 
 class ShelfPage extends StatefulWidget {
-  const ShelfPage({super.key});
+  const ShelfPage({super.key, this.database});
+
+  final WatchHistoryDatabase? database;
 
   @override
   State<ShelfPage> createState() => _ShelfPageState();
@@ -63,7 +65,8 @@ class _ShelfPageState extends State<ShelfPage> {
     }
   }
 
-  final WatchHistoryDatabase _database = WatchHistoryDatabase();
+  late final WatchHistoryDatabase _database =
+      widget.database ?? WatchHistoryDatabase();
   final TextEditingController _movieSearchController = TextEditingController();
   final TextEditingController _showSearchController = TextEditingController();
   final TextEditingController _diarySearchController = TextEditingController();
@@ -1522,14 +1525,14 @@ class _ShelfPageState extends State<ShelfPage> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor.withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Theme.of(context).primaryColor.withValues(alpha: 0.3)),
+                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                       ),
                       child: Text(
                         monthKey,
                         style: TextStyle(
-                          color: Theme.of(context).primaryColor,
+                          color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
                           letterSpacing: 0.5,
@@ -1866,7 +1869,7 @@ class _ShelfPageState extends State<ShelfPage> {
                 child: Icon(
                   isMovie ? Icons.movie : Icons.tv,
                   size: 8,
-                  color: Theme.of(context).primaryColor,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ),
@@ -1947,7 +1950,7 @@ class _ShelfPageState extends State<ShelfPage> {
                           'Season ${item.seasonNumber}, Episode ${item.episodeNumber}' +
                               (item.episodeTitle != null ? ' - "${item.episodeTitle}"' : ''),
                           style: TextStyle(
-                            color: Theme.of(context).primaryColor.withValues(alpha: 0.8),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1976,7 +1979,42 @@ class _ShelfPageState extends State<ShelfPage> {
   }
 
   // GROUPED SHOWS RENDERERS
+  Widget _buildEpisodeCountBadge({
+    required ColorScheme colorScheme,
+    required String label,
+    required EdgeInsetsGeometry padding,
+    required double borderRadius,
+    required double fontSize,
+    bool showShadow = false,
+  }) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: colorScheme.primary,
+        borderRadius: BorderRadius.circular(borderRadius),
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: colorScheme.primary.withValues(alpha: 0.4),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                )
+              ]
+            : null,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: colorScheme.onPrimary,
+          fontSize: fontSize,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
   Widget _buildGroupedShowDetailedCard(Map<String, dynamic> showGroup, String region) {
+    final colorScheme = Theme.of(context).colorScheme;
     final tmdbId = showGroup['tmdbId'] as int;
     final title = showGroup['title'] as String;
     final posterPath = showGroup['posterPath'] as String?;
@@ -2018,27 +2056,13 @@ class _ShelfPageState extends State<ShelfPage> {
               Positioned(
                 top: 8,
                 right: 8,
-                child: Container(
+                child: _buildEpisodeCountBadge(
+                  colorScheme: colorScheme,
+                  label: '$count Ep${count > 1 ? 's' : ''}',
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      )
-                    ],
-                  ),
-                  child: Text(
-                    '$count Ep${count > 1 ? 's' : ''}',
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  borderRadius: 12,
+                  fontSize: 10,
+                  showShadow: true,
                 ),
               ),
               Positioned(
@@ -2095,6 +2119,7 @@ class _ShelfPageState extends State<ShelfPage> {
   }
 
   Widget _buildGroupedShowCompactCard(Map<String, dynamic> showGroup, String region) {
+    final colorScheme = Theme.of(context).colorScheme;
     final tmdbId = showGroup['tmdbId'] as int;
     final title = showGroup['title'] as String;
     final posterPath = showGroup['posterPath'] as String?;
@@ -2119,16 +2144,12 @@ class _ShelfPageState extends State<ShelfPage> {
             Positioned(
               top: 4,
               right: 4,
-              child: Container(
+              child: _buildEpisodeCountBadge(
+                colorScheme: colorScheme,
+                label: '$count',
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  '$count',
-                  style: const TextStyle(color: Colors.black, fontSize: 8, fontWeight: FontWeight.bold),
-                ),
+                borderRadius: 4,
+                fontSize: 8,
               ),
             ),
             Positioned(
@@ -2180,7 +2201,7 @@ class _ShelfPageState extends State<ShelfPage> {
               const SizedBox(height: 16),
               Text(
                 showTitle,
-                style: TextStyle(color: Theme.of(context).primaryColor, fontSize: 18, fontWeight: FontWeight.bold),
+                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const Text(
                 'Watched Episodes (Swipe left to delete)',
