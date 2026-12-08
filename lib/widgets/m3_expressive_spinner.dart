@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/material.dart';
 
 /// Material 3 Expressive Loading Spinner
@@ -44,6 +46,51 @@ class _M3ExpressiveSpinnerState extends State<M3ExpressiveSpinner>
     final primaryColor = widget.color ?? theme.colorScheme.primary;
     final secondaryColor = widget.secondaryColor ?? theme.colorScheme.tertiary;
     final trackColor = theme.colorScheme.surfaceContainerHigh;
+    final retroExt = RetroPixelThemeExtension.maybeOf(context);
+
+    if (retroExt != null && retroExt.isRetroPixel) {
+      return Center(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            // Quantized 4-step retro frame animation for 8-bit feel.
+            final int step = (_controller.value * 4).floor() % 4;
+            final double bobY = (step == 1 || step == 3) ? -2.0 : 0.0;
+            final Color activeBorder = step.isEven
+                ? primaryColor
+                : retroExt.accentCyan;
+
+            return Transform.translate(
+              offset: Offset(0, bobY),
+              child: Container(
+                width: widget.size + 14,
+                height: widget.size + 14,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: trackColor,
+                  borderRadius: BorderRadius.circular(retroExt.pixelRadius),
+                  border: Border.all(
+                    color: activeBorder,
+                    width: retroExt.borderWidth,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: retroExt.shadowColor,
+                      blurRadius: 0,
+                      offset: const Offset(2, 2),
+                    ),
+                  ],
+                ),
+                child: RetroPixelSprite(
+                  assetPath: RetroPixelAssets.hourglass,
+                  size: widget.size * 0.85,
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
 
     return Center(
       child: AnimatedBuilder(

@@ -51,6 +51,7 @@ flutter:
     - .env
     - assets/images/person.png
     - assets/images/duckie.png
+    - assets/images/pixel_retro/
     # Secondary fonts: loaded at runtime on native via FontLoader.
     # Kept out of the `fonts:` section so Flutter web does not preload them.
     - assets/fonts/Poppins-Medium.ttf

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:Mirarr/utils/expressive_motion.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 
 /// Reusable Material 3 Expressive Interactive Container (`ExpressiveTouch`).
 /// Ultra-high performance (120 FPS lock-tight) tactile press scale-down,
@@ -163,6 +164,9 @@ class _ExpressiveInteractiveContainerState
     }
 
     final theme = Theme.of(context);
+    final isRetro = RetroPixelThemeExtension.isActive(context);
+    final effectiveBorderRadius =
+        isRetro ? RetroPixelThemeExtension.radiusOr(context, widget.borderRadius) : widget.borderRadius;
     final effectiveSplash =
         widget.splashColor ?? theme.colorScheme.primary.withValues(alpha: 0.12);
     final effectiveHighlight = widget.highlightColor ??
@@ -170,7 +174,7 @@ class _ExpressiveInteractiveContainerState
 
     Widget interactiveContent;
     if (isInteractive) {
-      if (_radiusAnimation != null) {
+      if (_radiusAnimation != null && !isRetro) {
         interactiveContent = AnimatedBuilder(
           animation: _radiusAnimation!,
           child: coreChild,
@@ -194,12 +198,12 @@ class _ExpressiveInteractiveContainerState
       } else {
         interactiveContent = Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(widget.borderRadius),
+          borderRadius: BorderRadius.circular(effectiveBorderRadius),
           clipBehavior: Clip.none,
           child: InkWell(
             onTap: widget.onTap,
             onLongPress: widget.onLongPress,
-            borderRadius: BorderRadius.circular(widget.borderRadius),
+            borderRadius: BorderRadius.circular(effectiveBorderRadius),
             splashColor: effectiveSplash,
             highlightColor: effectiveHighlight,
             child: coreChild,

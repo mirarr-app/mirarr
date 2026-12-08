@@ -3,8 +3,10 @@ import 'package:Mirarr/functions/themeprovider_class.dart';
 import 'package:Mirarr/functions/cloudflare_provider.dart';
 import 'package:Mirarr/services/cloudflare_sync_service.dart';
 import 'package:Mirarr/functions/platform_helper.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/custom_divider.dart';
 import 'package:Mirarr/widgets/m3_expressive_spinner.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -294,13 +296,25 @@ class _SettingsPageState extends State<SettingsPage> {
           icon: Icon(Icons.arrow_back_rounded, color: colorScheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          'Settings',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-            color: colorScheme.onSurface,
-          ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (RetroPixelThemeExtension.isActive(context)) ...[
+              const RetroPixelSprite(
+                assetPath: RetroPixelAssets.gear,
+                size: 24,
+              ),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              'Settings',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ],
         ),
       ),
       body: SingleChildScrollView(
@@ -1048,10 +1062,21 @@ class _SettingsPageState extends State<SettingsPage> {
             // Theme Selection Section
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-              child: Text(
-                'Select Theme',
-                style: TextStyle(
-                    color: Theme.of(context).primaryColor, fontSize: 20),
+              child: Row(
+                children: [
+                  if (RetroPixelThemeExtension.isActive(context)) ...[
+                    const RetroPixelSprite(
+                      assetPath: RetroPixelAssets.palette,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    'Select Theme',
+                    style: TextStyle(
+                        color: Theme.of(context).primaryColor, fontSize: 20),
+                  ),
+                ],
               ),
             ),
             const CustomDivider(),
@@ -1151,6 +1176,73 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: () {
                     Provider.of<ThemeProvider>(context, listen: false)
                         .setTheme(AppThemes.nothingFontTheme);
+                  },
+                ),
+                Consumer<ThemeProvider>(
+                  builder: (context, themeProvider, _) {
+                    final isSelected = themeProvider.isRetroPixelTheme;
+                    return Container(
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 4),
+                      decoration: isSelected
+                          ? RetroPixelThemeExtension.panelDecoration(
+                              context,
+                              selected: true,
+                            )
+                          : BoxDecoration(
+                              color: colorScheme.surfaceContainerLow
+                                  .withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(
+                                RetroPixelThemeExtension.radiusOr(context, 10),
+                              ),
+                              border: Border.all(
+                                color: colorScheme.outlineVariant
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        borderRadius: BorderRadius.circular(
+                          RetroPixelThemeExtension.radiusOr(context, 10),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          leading: const RetroPixelSprite(
+                            assetPath: RetroPixelAssets.arcade,
+                            size: 28,
+                          ),
+                          title: const Text(
+                            'Retro Pixel',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontFamily: 'RobotoMono',
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '16-bit pixel sprites & CRT palette',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.65),
+                              fontSize: 12,
+                            ),
+                          ),
+                          trailing: isSelected
+                              ? const RetroPixelSprite(
+                                  assetPath: RetroPixelAssets.star,
+                                  size: 20,
+                                )
+                              : const RetroPixelSprite(
+                                  assetPath: RetroPixelAssets.vhs,
+                                  size: 20,
+                                  opacity: 0.85,
+                                ),
+                          onTap: () {
+                            themeProvider.setTheme(AppThemes.retroPixelTheme);
+                          },
+                        ),
+                      ),
+                    );
                   },
                 ),
                 if (AppPlatform.isAndroid)

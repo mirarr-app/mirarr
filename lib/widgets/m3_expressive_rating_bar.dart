@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:Mirarr/utils/expressive_motion.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/expressive_interactive_container.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 
 /// Material 3 Expressive Rating Bar Widget.
 /// Features interactive drag/tap gestures, haptic feedback on step changes,
@@ -94,6 +96,8 @@ class _ExpressiveRatingBarState extends State<ExpressiveRatingBar> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final double stepValue = widget.maxRating / widget.itemCount;
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
+    final double badgeRadius = isRetro ? 2.0 : 20.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -105,20 +109,26 @@ class _ExpressiveRatingBarState extends State<ExpressiveRatingBar> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             decoration: BoxDecoration(
               color: widget.activeColor.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(badgeRadius),
               border: Border.all(
-                color: widget.activeColor.withValues(alpha: 0.5),
-                width: 1.2,
+                color: widget.activeColor.withValues(alpha: isRetro ? 0.9 : 0.5),
+                width: isRetro ? 2.0 : 1.2,
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.star_rounded,
-                  color: widget.activeColor,
-                  size: 20,
-                ),
+                if (isRetro)
+                  const RetroPixelSprite(
+                    assetPath: RetroPixelAssets.star,
+                    size: 18,
+                  )
+                else
+                  Icon(
+                    Icons.star_rounded,
+                    color: widget.activeColor,
+                    size: 20,
+                  ),
                 const SizedBox(width: 6),
                 Text(
                   _currentRating.toStringAsFixed(widget.allowHalfRating ? 1 : 0),
@@ -213,11 +223,22 @@ class _ExpressiveRatingBarState extends State<ExpressiveRatingBar> {
                           scale: isSelectedStar ? 1.18 : 1.0,
                           duration: ExpressiveSpeed.fast.duration,
                           curve: ExpressiveMotion.spatialFast,
-                          child: Icon(
-                            iconData,
-                            size: widget.itemSize,
-                            color: iconColor,
-                          ),
+                          child: isRetro
+                              ? RetroPixelSprite(
+                                  assetPath: RetroPixelAssets.star,
+                                  size: widget.itemSize,
+                                  opacity: _currentRating >= starValue
+                                      ? 1.0
+                                      : (widget.allowHalfRating &&
+                                              _currentRating >= halfStarValue)
+                                          ? 0.65
+                                          : 0.22,
+                                )
+                              : Icon(
+                                  iconData,
+                                  size: widget.itemSize,
+                                  color: iconColor,
+                                ),
                         ),
                       ),
                     );

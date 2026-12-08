@@ -1,4 +1,6 @@
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/models/person.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
@@ -15,21 +17,32 @@ class PersonSearchResult extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final region = Provider.of<RegionProvider>(context, listen: false).currentRegion;
+    final retroExt = RetroPixelThemeExtension.maybeOf(context);
+    final bool isRetro = retroExt?.isRetroPixel ?? false;
+    final double cardRadius = isRetro ? retroExt!.pixelRadius : 24.0;
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(cardRadius),
         color: colorScheme.surfaceContainerHigh,
+        border: isRetro
+            ? Border.all(
+                color: retroExt!.borderColor,
+                width: retroExt.borderWidth,
+              )
+            : null,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: isRetro
+                ? retroExt!.shadowColor
+                : Colors.black.withValues(alpha: 0.15),
+            blurRadius: isRetro ? 0 : 12,
+            offset: isRetro ? const Offset(3, 3) : const Offset(0, 4),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(cardRadius),
         child: Stack(
           children: [
             if (person.profilePath.isNotEmpty)
@@ -40,16 +53,33 @@ class PersonSearchResult extends StatelessWidget {
                   placeholder: (context, url) => Container(color: colorScheme.surfaceContainerHigh),
                   errorWidget: (context, url, err) => Container(
                     color: colorScheme.surfaceContainerHigh,
-                    child: Icon(Icons.person_rounded, size: 48, color: colorScheme.onSurfaceVariant),
+                    child: isRetro
+                        ? const Center(
+                            child: RetroPixelSprite(
+                              assetPath: RetroPixelAssets.account,
+                              size: 48,
+                            ),
+                          )
+                        : Icon(Icons.person_rounded, size: 48, color: colorScheme.onSurfaceVariant),
                   ),
                 ),
               )
             else
               Positioned.fill(
-                child: Image.asset(
-                  'assets/images/person.png',
-                  fit: BoxFit.cover,
-                ),
+                child: isRetro
+                    ? Container(
+                        color: colorScheme.surfaceContainer,
+                        child: const Center(
+                          child: RetroPixelSprite(
+                            assetPath: RetroPixelAssets.account,
+                            size: 56,
+                          ),
+                        ),
+                      )
+                    : Image.asset(
+                        'assets/images/person.png',
+                        fit: BoxFit.cover,
+                      ),
               ),
             Positioned.fill(
               child: DecoratedBox(
