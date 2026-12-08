@@ -24,6 +24,8 @@ import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/functions/cloudflare_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:Mirarr/functions/navigation_provider.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:intl/intl.dart';
 
 class ShelfPage extends StatefulWidget {
@@ -547,9 +549,9 @@ class _ShelfPageState extends State<ShelfPage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final sections = [
-      {'id': 'movies', 'label': 'Movies', 'icon': Icons.movie, 'desc': 'Watched films'},
-      {'id': 'shows', 'label': 'TV Shows', 'icon': Icons.tv, 'desc': 'Logged episodes'},
-      {'id': 'diary', 'label': 'Watch Diary', 'icon': Icons.book, 'desc': 'Chronological feed'},
+      {'id': 'movies', 'label': 'Movies', 'icon': Icons.movie, 'pixel': RetroPixelAssets.movies, 'desc': 'Watched films'},
+      {'id': 'shows', 'label': 'TV Shows', 'icon': Icons.tv, 'pixel': RetroPixelAssets.tv, 'desc': 'Logged episodes'},
+      {'id': 'diary', 'label': 'Watch Diary', 'icon': Icons.book, 'pixel': RetroPixelAssets.book, 'desc': 'Chronological feed'},
     ];
 
     return Container(
@@ -572,7 +574,12 @@ class _ShelfPageState extends State<ShelfPage> {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
               children: [
-                Icon(Icons.shelves, size: 28, color: colorScheme.primary),
+                RetroAdaptiveIcon(
+                  icon: Icons.shelves,
+                  pixelAsset: RetroPixelAssets.bookshelf,
+                  size: 28,
+                  color: colorScheme.primary,
+                ),
                 const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -623,21 +630,24 @@ class _ShelfPageState extends State<ShelfPage> {
                         color: isSelected
                             ? colorScheme.primaryContainer
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(
+                            RetroPixelThemeExtension.radiusOr(context, 16)),
                         border: Border.all(
                           color: isSelected
-                              ? colorScheme.primary.withValues(alpha: 0.35)
+                              ? colorScheme.primary.withValues(alpha: RetroPixelThemeExtension.isActive(context) ? 0.9 : 0.35)
                               : Colors.transparent,
                         ),
                       ),
                       child: Row(
                         children: [
-                          Icon(
-                            sec['icon'] as IconData,
+                          RetroAdaptiveIcon(
+                            icon: sec['icon'] as IconData,
+                            pixelAsset: sec['pixel'] as String,
                             color: isSelected
                                 ? colorScheme.onPrimaryContainer
                                 : colorScheme.onSurfaceVariant,
                             size: 20,
+                            pixelOpacity: isSelected ? 1.0 : 0.7,
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -698,19 +708,23 @@ class _ShelfPageState extends State<ShelfPage> {
             padding: const EdgeInsets.all(20.0),
             child: Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
+              decoration: RetroPixelThemeExtension.adaptiveDecoration(
+                context,
+                fallbackRadius: 20,
                 color: colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.25),
-                ),
+                fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.25),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.analytics_outlined, size: 18, color: colorScheme.primary),
+                      RetroAdaptiveIcon(
+                        icon: Icons.analytics_outlined,
+                        pixelAsset: RetroPixelAssets.trophy,
+                        size: 18,
+                        color: colorScheme.primary,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'SHELF STATS',
@@ -893,8 +907,9 @@ class _ShelfPageState extends State<ShelfPage> {
                 if (_activeSection == 'diary') _diaryQuery = value;
               }),
               decoration: InputDecoration(
-                prefixIcon: Icon(
-                  Icons.search,
+                prefixIcon: RetroAdaptiveIcon(
+                  icon: Icons.search,
+                  pixelAsset: RetroPixelAssets.search,
                   color: colorScheme.onSurfaceVariant,
                   size: 20,
                 ),
@@ -906,17 +921,20 @@ class _ShelfPageState extends State<ShelfPage> {
                 fillColor: colorScheme.surfaceContainerHigh,
                 isDense: true,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(
+                      RetroPixelThemeExtension.radiusOr(context, 12)),
                   borderSide: BorderSide.none,
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(
+                      RetroPixelThemeExtension.radiusOr(context, 12)),
                   borderSide: BorderSide(
                     color: colorScheme.outlineVariant.withValues(alpha: 0.3),
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(
+                      RetroPixelThemeExtension.radiusOr(context, 12)),
                   borderSide: BorderSide(color: colorScheme.primary, width: 2),
                 ),
               ),
@@ -933,18 +951,19 @@ class _ShelfPageState extends State<ShelfPage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final sections = [
-      {'id': 'movies', 'label': 'Movies', 'icon': Icons.movie_outlined},
-      {'id': 'shows', 'label': 'Shows', 'icon': Icons.tv_outlined},
-      {'id': 'diary', 'label': 'Diary', 'icon': Icons.book_outlined},
+      {'id': 'movies', 'label': 'Movies', 'icon': Icons.movie_outlined, 'pixel': RetroPixelAssets.movies},
+      {'id': 'shows', 'label': 'Shows', 'icon': Icons.tv_outlined, 'pixel': RetroPixelAssets.tv},
+      {'id': 'diary', 'label': 'Diary', 'icon': Icons.book_outlined, 'pixel': RetroPixelAssets.book},
     ];
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
+      decoration: RetroPixelThemeExtension.adaptiveDecoration(
+        context,
+        fallbackRadius: 24,
         color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.2)),
+        fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.2),
       ),
       child: Row(
         children: sections.map((sec) {
@@ -969,14 +988,17 @@ class _ShelfPageState extends State<ShelfPage> {
                   color: isSelected
                       ? colorScheme.primaryContainer
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(
+                      RetroPixelThemeExtension.radiusOr(context, 20)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      sec['icon'] as IconData,
+                    RetroAdaptiveIcon(
+                      icon: sec['icon'] as IconData,
+                      pixelAsset: sec['pixel'] as String,
                       size: 16,
+                      pixelOpacity: isSelected ? 1.0 : 0.65,
                       color: isSelected ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 6),
@@ -1046,7 +1068,12 @@ class _ShelfPageState extends State<ShelfPage> {
                 if (_activeSection == 'diary') _diaryQuery = value;
               }),
               decoration: InputDecoration(
-                prefixIcon: Icon(Icons.search_rounded, color: colorScheme.onSurfaceVariant, size: 20),
+                prefixIcon: RetroAdaptiveIcon(
+                  icon: Icons.search_rounded,
+                  pixelAsset: RetroPixelAssets.search,
+                  color: colorScheme.onSurfaceVariant,
+                  size: 20,
+                ),
                 hintText: 'Search $_activeSection...',
                 hintStyle: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
                 filled: true,
@@ -1054,15 +1081,18 @@ class _ShelfPageState extends State<ShelfPage> {
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(
+                      RetroPixelThemeExtension.radiusOr(context, 24)),
                   borderSide: BorderSide.none,
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(
+                      RetroPixelThemeExtension.radiusOr(context, 24)),
                   borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(
+                      RetroPixelThemeExtension.radiusOr(context, 24)),
                   borderSide: BorderSide(color: colorScheme.primary, width: 2),
                 ),
               ),
@@ -1195,16 +1225,25 @@ class _ShelfPageState extends State<ShelfPage> {
   Widget _buildViewOptionButton(String mode, IconData icon, String currentMode, Function(String) onTap) {
     final colorScheme = Theme.of(context).colorScheme;
     final isSelected = mode == currentMode;
+    final String pixelAsset = switch (mode) {
+      'timeline' => RetroPixelAssets.clock,
+      'list' => RetroPixelAssets.menu,
+      'compact' => RetroPixelAssets.arcade,
+      _ => RetroPixelAssets.bookshelf,
+    };
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
         color: isSelected ? colorScheme.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(
+            RetroPixelThemeExtension.radiusOr(context, 8)),
       ),
       child: IconButton(
-        icon: Icon(
-          icon,
+        icon: RetroAdaptiveIcon(
+          icon: icon,
+          pixelAsset: pixelAsset,
           size: 18,
+          pixelOpacity: isSelected ? 1.0 : 0.6,
           color: isSelected
               ? colorScheme.onPrimaryContainer
               : colorScheme.onSurfaceVariant,
@@ -1661,7 +1700,8 @@ class _ShelfPageState extends State<ShelfPage> {
             border: Border.all(color: Colors.white.withValues(alpha: 0.04)),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(
+                RetroPixelThemeExtension.radiusOr(context, 16)),
             child: IntrinsicHeight(
               child: Row(
                 children: [
@@ -1673,7 +1713,13 @@ class _ShelfPageState extends State<ShelfPage> {
                       region: region,
                       size: 'w92',
                       memCacheWidth: 120,
-                      placeholder: Icon(isMovie ? Icons.movie : Icons.tv, color: Colors.grey[700]),
+                      placeholder: RetroAdaptiveIcon(
+                        icon: isMovie ? Icons.movie : Icons.tv,
+                        pixelAsset: isMovie
+                            ? RetroPixelAssets.movies
+                            : RetroPixelAssets.tv,
+                        color: Colors.grey[700],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1697,9 +1743,13 @@ class _ShelfPageState extends State<ShelfPage> {
                           const SizedBox(height: 2),
                           Row(
                             children: [
-                              Icon(
-                                isMovie ? Icons.movie_outlined : Icons.tv_outlined,
+                              RetroAdaptiveIcon(
+                                icon: isMovie ? Icons.movie_outlined : Icons.tv_outlined,
+                                pixelAsset: isMovie
+                                    ? RetroPixelAssets.movies
+                                    : RetroPixelAssets.tv,
                                 size: 10,
+                                pixelSize: 12,
                                 color: Colors.white30,
                               ),
                               const SizedBox(width: 4),
@@ -1987,16 +2037,19 @@ class _ShelfPageState extends State<ShelfPage> {
     required double fontSize,
     bool showShadow = false,
   }) {
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
     return Container(
       padding: padding,
       decoration: BoxDecoration(
         color: colorScheme.primary,
-        borderRadius: BorderRadius.circular(borderRadius),
+        borderRadius: BorderRadius.circular(isRetro ? 2.0 : borderRadius),
         boxShadow: showShadow
             ? [
                 BoxShadow(
-                  color: colorScheme.primary.withValues(alpha: 0.4),
-                  blurRadius: 4,
+                  color: isRetro
+                      ? RetroPixelThemeExtension.retro.shadowColor
+                      : colorScheme.primary.withValues(alpha: 0.4),
+                  blurRadius: isRetro ? 0 : 4,
                   offset: const Offset(0, 2),
                 )
               ]
@@ -2023,14 +2076,17 @@ class _ShelfPageState extends State<ShelfPage> {
 
     return TvFocusWrapper(
       onTap: () => _navigateToSerie(title, tmdbId),
-      borderRadius: 16.0,
+      borderRadius: RetroPixelThemeExtension.radiusOr(context, 16.0),
       child: Card(
         elevation: 6,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+                RetroPixelThemeExtension.radiusOr(context, 16))),
         color: Colors.white.withValues(alpha: 0.03),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(
+              RetroPixelThemeExtension.radiusOr(context, 16)),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -2039,7 +2095,12 @@ class _ShelfPageState extends State<ShelfPage> {
                 region: region,
                 size: 'w185',
                 memCacheWidth: 280,
-                placeholder: Icon(Icons.tv, size: 40, color: Colors.grey[700]),
+                placeholder: RetroAdaptiveIcon(
+                  icon: Icons.tv,
+                  pixelAsset: RetroPixelAssets.tv,
+                  size: 40,
+                  color: Colors.grey[700],
+                ),
               ),
               Positioned.fill(
                 child: Container(
@@ -2107,7 +2168,12 @@ class _ShelfPageState extends State<ShelfPage> {
                       color: Colors.black54.withValues(alpha: 0.75),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.list_alt, size: 14, color: Colors.white),
+                    child: const RetroAdaptiveIcon(
+                      icon: Icons.list_alt,
+                      pixelAsset: RetroPixelAssets.menu,
+                      size: 14,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
@@ -2263,12 +2329,21 @@ class _ShelfPageState extends State<ShelfPage> {
 
         return AlertDialog(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(
+                RetroPixelThemeExtension.radiusOr(context, 28)),
             side: BorderSide(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+              color: RetroPixelThemeExtension.isActive(context)
+                  ? colorScheme.primary
+                  : colorScheme.outlineVariant.withValues(alpha: 0.3),
+              width: RetroPixelThemeExtension.isActive(context) ? 2.0 : 1.0,
             ),
           ),
-          icon: Icon(Icons.delete_outline_rounded, color: colorScheme.error, size: 32),
+          icon: RetroAdaptiveIcon(
+            icon: Icons.delete_outline_rounded,
+            pixelAsset: RetroPixelAssets.trash,
+            color: colorScheme.error,
+            size: 32,
+          ),
           title: Text(
             'Delete Watch Log',
             style: textTheme.titleLarge?.copyWith(

@@ -72,7 +72,11 @@ class _MovieDetailPageMobile extends StatelessWidget {
                                   ),
                                 ),
                                 errorWidget: (context, url, error) =>
-                                    const Icon(Icons.error),
+                                    const RetroAdaptiveIcon(
+                                      icon: Icons.error,
+                                      pixelAsset: RetroPixelAssets.warning,
+                                      color: Colors.redAccent,
+                                    ),
                                 imageBuilder: (context, imageProvider) => Container(
                                   height: 300,
                                   width: double.infinity,
@@ -105,18 +109,45 @@ class _MovieDetailPageMobile extends StatelessWidget {
                           child: Container(
                             margin: const EdgeInsets.all(10),
                             padding: const EdgeInsets.all(10),
-                            decoration: const BoxDecoration(
-                                color: Colors.black38,
-                                borderRadius:
-                                    BorderRadius.all(Radius.circular(30))),
-                            child: Text(
-                              'TMDB⭐ ${score?.toStringAsFixed(1)}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w300,
-                                fontSize: 12,
-                                color: Colors.white,
-                              ),
+                            decoration: BoxDecoration(
+                              color: Colors.black38,
+                              borderRadius: BorderRadius.all(Radius.circular(
+                                  RetroPixelThemeExtension.radiusOr(
+                                      context, 30))),
+                              border: RetroPixelThemeExtension.isActive(context)
+                                  ? Border.all(
+                                      color: RetroPixelThemeExtension
+                                          .retro.borderColor,
+                                      width: 1.5,
+                                    )
+                                  : null,
                             ),
+                            child: RetroPixelThemeExtension.isActive(context)
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'TMDB ${score?.toStringAsFixed(1)} ',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 12,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      const RetroPixelSprite(
+                                        assetPath: RetroPixelAssets.star,
+                                        size: 13,
+                                      ),
+                                    ],
+                                  )
+                                : Text(
+                                    'TMDB⭐ ${score?.toStringAsFixed(1)}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w300,
+                                      fontSize: 12,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                           ),
                         ),
                         ValueListenableBuilder<String?>(
@@ -129,18 +160,48 @@ class _MovieDetailPageMobile extends StatelessWidget {
                               child: Container(
                                 margin: const EdgeInsets.all(10),
                                 padding: const EdgeInsets.all(10),
-                                decoration: const BoxDecoration(
-                                    color: Colors.black38,
-                                    borderRadius:
-                                        BorderRadius.all(Radius.circular(30))),
-                                child: Text(
-                                  'IMDB⭐ $rating',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w300,
-                                    fontSize: 12,
-                                    color: Colors.white,
-                                  ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black38,
+                                  borderRadius: BorderRadius.all(
+                                      Radius.circular(
+                                          RetroPixelThemeExtension.radiusOr(
+                                              context, 30))),
+                                  border:
+                                      RetroPixelThemeExtension.isActive(context)
+                                          ? Border.all(
+                                              color: RetroPixelThemeExtension
+                                                  .retro.borderColor,
+                                              width: 1.5,
+                                            )
+                                          : null,
                                 ),
+                                child: RetroPixelThemeExtension.isActive(
+                                        context)
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'IMDB $rating ',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: 12,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          const RetroPixelSprite(
+                                            assetPath: RetroPixelAssets.star,
+                                            size: 13,
+                                          ),
+                                        ],
+                                      )
+                                    : Text(
+                                        'IMDB⭐ $rating',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w300,
+                                          fontSize: 12,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                               ),
                             ),
                           ),
@@ -155,10 +216,21 @@ class _MovieDetailPageMobile extends StatelessWidget {
                               child: Container(
                                 margin: const EdgeInsets.all(10),
                                 padding: const EdgeInsets.all(10),
-                                decoration: const BoxDecoration(
-                                    color: Colors.black38,
-                                    borderRadius:
-                                        BorderRadius.all(Radius.circular(30))),
+                                decoration: BoxDecoration(
+                                  color: Colors.black38,
+                                  borderRadius: BorderRadius.all(
+                                      Radius.circular(
+                                          RetroPixelThemeExtension.radiusOr(
+                                              context, 30))),
+                                  border:
+                                      RetroPixelThemeExtension.isActive(context)
+                                          ? Border.all(
+                                              color: RetroPixelThemeExtension
+                                                  .retro.borderColor,
+                                              width: 1.5,
+                                            )
+                                          : null,
+                                ),
                                 child: Text(
                                   'Rotten Tomatoes🍅 $rating',
                                   style: const TextStyle(
@@ -231,7 +303,9 @@ class _MovieDetailPageMobile extends StatelessWidget {
                                           .surfaceContainerHigh,
                                       elevation: 8,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
+                                        borderRadius: BorderRadius.circular(
+                                            RetroPixelThemeExtension.radiusOr(
+                                                context, 16)),
                                       ),
                                       items: [
                                         PopupMenuItem<String>(
@@ -245,8 +319,12 @@ class _MovieDetailPageMobile extends StatelessWidget {
                                           },
                                           child: const Row(
                                             children: [
-                                              Icon(Icons.image_rounded,
-                                                  size: 20),
+                                              RetroAdaptiveIcon(
+                                                icon: Icons.image_rounded,
+                                                pixelAsset:
+                                                    RetroPixelAssets.picture,
+                                                size: 20,
+                                              ),
                                               SizedBox(width: 12),
                                               Text('Cover Art'),
                                             ],
@@ -260,8 +338,12 @@ class _MovieDetailPageMobile extends StatelessWidget {
                                           },
                                           child: const Row(
                                             children: [
-                                              Icon(Icons.movie_outlined,
-                                                  size: 20),
+                                              RetroAdaptiveIcon(
+                                                icon: Icons.movie_outlined,
+                                                pixelAsset:
+                                                    RetroPixelAssets.movies,
+                                                size: 20,
+                                              ),
                                               SizedBox(width: 12),
                                               Text('TMDB Link'),
                                             ],
@@ -275,8 +357,12 @@ class _MovieDetailPageMobile extends StatelessWidget {
                                           },
                                           child: const Row(
                                             children: [
-                                              Icon(Icons.language_rounded,
-                                                  size: 20),
+                                              RetroAdaptiveIcon(
+                                                icon: Icons.language_rounded,
+                                                pixelAsset:
+                                                    RetroPixelAssets.globe,
+                                                size: 20,
+                                              ),
                                               SizedBox(width: 12),
                                               Text('Mirarr WebApp Link'),
                                             ],
@@ -285,8 +371,9 @@ class _MovieDetailPageMobile extends StatelessWidget {
                                       ],
                                     );
                                   },
-                                  child: const Icon(
-                                    Icons.share_rounded,
+                                  child: const RetroAdaptiveIcon(
+                                    icon: Icons.share_rounded,
+                                    pixelAsset: RetroPixelAssets.globe,
                                     color: Colors.white,
                                     size: 22,
                                   ),
@@ -378,12 +465,11 @@ class _MovieDetailPageMobile extends StatelessWidget {
                           return Container(
                             margin: const EdgeInsets.only(right: 8),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(
+                            decoration: RetroPixelThemeExtension.adaptiveDecoration(
+                              context,
+                              fallbackRadius: 16,
                               color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2),
-                              ),
+                              fallbackBorderColor: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2),
                             ),
                             child: Text(
                               genre['name'].toString(),
@@ -402,12 +488,11 @@ class _MovieDetailPageMobile extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
+                      decoration: RetroPixelThemeExtension.adaptiveDecoration(
+                        context,
+                        fallbackRadius: 20,
                         color: Theme.of(context).colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.15),
-                        ),
+                        fallbackBorderColor: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.15),
                       ),
                       child: Text(
                         about ?? '',
@@ -427,12 +512,11 @@ class _MovieDetailPageMobile extends StatelessWidget {
                         Expanded(
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-                            decoration: BoxDecoration(
+                            decoration: RetroPixelThemeExtension.adaptiveDecoration(
+                              context,
+                              fallbackRadius: 20,
                               color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2),
-                              ),
+                              fallbackBorderColor: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2),
                             ),
                             child: Column(
                               children: [
@@ -459,12 +543,11 @@ class _MovieDetailPageMobile extends StatelessWidget {
                         Expanded(
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-                            decoration: BoxDecoration(
+                            decoration: RetroPixelThemeExtension.adaptiveDecoration(
+                              context,
+                              fallbackRadius: 20,
                               color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2),
-                              ),
+                              fallbackBorderColor: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2),
                             ),
                             child: Column(
                               children: [
@@ -491,12 +574,11 @@ class _MovieDetailPageMobile extends StatelessWidget {
                         Expanded(
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-                            decoration: BoxDecoration(
+                            decoration: RetroPixelThemeExtension.adaptiveDecoration(
+                              context,
+                              fallbackRadius: 20,
                               color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2),
-                              ),
+                              fallbackBorderColor: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.2),
                             ),
                             child: Column(
                               children: [
@@ -541,14 +623,19 @@ class _MovieDetailPageMobile extends StatelessWidget {
                                       height: 56,
                                       margin: const EdgeInsets.only(bottom: 12),
                                       child: FilledButton.icon(
-                                        icon: const Icon(Icons.play_arrow_rounded, size: 26),
+                                        icon: const RetroAdaptiveIcon(
+                                          icon: Icons.play_arrow_rounded,
+                                          pixelAsset: RetroPixelAssets.play,
+                                          size: 26,
+                                        ),
                                         style: FilledButton.styleFrom(
                                           backgroundColor: getMovieColor(context, widget.movieId),
                                           foregroundColor: Colors.white,
-                                          elevation: 2,
+                                          elevation: RetroPixelThemeExtension.isActive(context) ? 0 : 2,
                                           shadowColor: getMovieColor(context, widget.movieId).withValues(alpha: 0.4),
                                           shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(28),
+                                            borderRadius: BorderRadius.circular(
+                                                RetroPixelThemeExtension.radiusOr(context, 28)),
                                           ),
                                         ),
                                         onPressed: () => showWatchOptions(
@@ -572,15 +659,23 @@ class _MovieDetailPageMobile extends StatelessWidget {
                           width: double.infinity,
                           height: 56,
                           child: FilledButton.icon(
-                            icon: const Icon(Icons.download_rounded, size: 22),
+                            icon: const RetroAdaptiveIcon(
+                              icon: Icons.download_rounded,
+                              pixelAsset: RetroPixelAssets.download,
+                              size: 22,
+                            ),
                             style: FilledButton.styleFrom(
                               backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
                               foregroundColor: Theme.of(context).colorScheme.onSurface,
                               side: BorderSide(
-                                color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                                color: RetroPixelThemeExtension.isActive(context)
+                                    ? RetroPixelThemeExtension.retro.borderColor
+                                    : Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                                width: RetroPixelThemeExtension.isActive(context) ? 2.0 : 1.0,
                               ),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(28),
+                                borderRadius: BorderRadius.circular(
+                                    RetroPixelThemeExtension.radiusOr(context, 28)),
                               ),
                             ),
                             onPressed: () => showTorrentOptions(
@@ -1238,26 +1333,34 @@ class _MovieDetailPageMobile extends StatelessWidget {
     Color? borderColor,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final retroExt = RetroPixelThemeExtension.maybeOf(context);
+    final bool isRetro = retroExt?.isRetroPixel ?? false;
     final defaultBg = colorScheme.surfaceContainerHigh.withValues(alpha: 0.85);
-    final defaultBorder = colorScheme.outlineVariant.withValues(alpha: 0.3);
+    final defaultBorder = isRetro
+        ? retroExt!.borderColor
+        : colorScheme.outlineVariant.withValues(alpha: 0.3);
 
     return Container(
       width: 46,
       height: 46,
       decoration: BoxDecoration(
         color: backgroundColor ?? defaultBg,
-        shape: BoxShape.circle,
-        border: Border.all(color: borderColor ?? defaultBorder, width: 1.2),
-        boxShadow: const [
+        shape: isRetro ? BoxShape.rectangle : BoxShape.circle,
+        borderRadius: isRetro ? BorderRadius.circular(retroExt!.pixelRadius) : null,
+        border: Border.all(
+          color: borderColor ?? defaultBorder,
+          width: isRetro ? retroExt!.borderWidth : 1.2,
+        ),
+        boxShadow: [
           BoxShadow(
-            color: Colors.black26,
-            blurRadius: 8,
-            offset: Offset(0, 3),
+            color: isRetro ? retroExt!.shadowColor : Colors.black26,
+            blurRadius: isRetro ? 0 : 8,
+            offset: isRetro ? const Offset(3, 3) : const Offset(0, 3),
           ),
         ],
       ),
       child: TvFocusWrapper(
-        borderRadius: 23.0,
+        borderRadius: isRetro ? retroExt!.pixelRadius : 23.0,
         onTap: onTap,
         child: Center(child: child),
       ),

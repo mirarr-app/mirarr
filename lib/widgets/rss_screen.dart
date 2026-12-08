@@ -1,4 +1,6 @@
 import 'dart:ui';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:Mirarr/services/api_client.dart';
 import 'package:Mirarr/widgets/bottom_bar.dart';
@@ -54,13 +56,25 @@ class _RssScreenState extends State<RssScreen> with TickerProviderStateMixin {
     if (categories != null) {
       for (var category in categories) {
         if (category.value.contains("Movies")) {
-          return Icon(Icons.movie_outlined, color: colorScheme.primary);
+          return RetroAdaptiveIcon(
+            icon: Icons.movie_outlined,
+            pixelAsset: RetroPixelAssets.movies,
+            color: colorScheme.primary,
+          );
         } else if (category.value.contains("TV")) {
-          return Icon(Icons.tv_outlined, color: colorScheme.primary);
+          return RetroAdaptiveIcon(
+            icon: Icons.tv_outlined,
+            pixelAsset: RetroPixelAssets.tv,
+            color: colorScheme.primary,
+          );
         }
       }
     }
-    return Icon(Icons.rss_feed_rounded, color: colorScheme.onSurfaceVariant);
+    return RetroAdaptiveIcon(
+      icon: Icons.rss_feed_rounded,
+      pixelAsset: RetroPixelAssets.rss,
+      color: colorScheme.onSurfaceVariant,
+    );
   }
 
   Widget _buildFeedList(RssFeed feed, String category) {
@@ -83,49 +97,60 @@ class _RssScreenState extends State<RssScreen> with TickerProviderStateMixin {
       itemCount: filteredItems.length,
       itemBuilder: (context, index) {
         final item = filteredItems[index];
+        final bool isRetro = RetroPixelThemeExtension.isActive(context);
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
+          decoration: RetroPixelThemeExtension.adaptiveDecoration(
+            context,
+            fallbackRadius: 20,
             color: colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.2),
-            ),
+            fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.2),
+            includeShadow: true,
           ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            leading: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(16),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(isRetro ? 2 : 20),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(isRetro ? 2 : 16),
+                ),
+                child: _getCategoryIcon(item.categories),
               ),
-              child: _getCategoryIcon(item.categories),
-            ),
-            title: Text(
-              item.title ?? '',
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: colorScheme.onSurface,
-                fontWeight: FontWeight.bold,
+              title: Text(
+                item.title ?? '',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
-            subtitle: item.pubDate != null
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 4.0),
-                    child: Text(
-                      item.pubDate.toString(),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+              subtitle: item.pubDate != null
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 4.0),
+                      child: Text(
+                        item.pubDate.toString(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  )
-                : null,
-            trailing: Icon(Icons.arrow_forward_rounded, color: colorScheme.onSurfaceVariant, size: 18),
-            onTap: () {
-              if (item.link != null) {
-                _launchUrl(Uri.parse(item.link!));
-              }
-            },
+                    )
+                  : null,
+              trailing: RetroAdaptiveIcon(
+                icon: Icons.arrow_forward_rounded,
+                pixelAsset: RetroPixelAssets.arrowRight,
+                color: colorScheme.onSurfaceVariant,
+                size: 18,
+              ),
+              onTap: () {
+                if (item.link != null) {
+                  _launchUrl(Uri.parse(item.link!));
+                }
+              },
+            ),
           ),
         );
       },
@@ -158,7 +183,8 @@ class _RssScreenState extends State<RssScreen> with TickerProviderStateMixin {
             child: Container(
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(
+                    RetroPixelThemeExtension.radiusOr(context, 24)),
               ),
               padding: const EdgeInsets.all(4),
               child: TabBar(
@@ -168,7 +194,8 @@ class _RssScreenState extends State<RssScreen> with TickerProviderStateMixin {
                 dividerColor: Colors.transparent,
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(
+                      RetroPixelThemeExtension.radiusOr(context, 20)),
                   color: colorScheme.primaryContainer,
                 ),
                 tabs: const [

@@ -7,7 +7,9 @@ import 'package:Mirarr/widgets/profile.dart';
 import 'package:Mirarr/widgets/tv_focus_wrapper.dart';
 import 'package:Mirarr/widgets/expressive_interactive_container.dart';
 import 'package:Mirarr/utils/expressive_motion.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/custom_divider.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 
 Widget buildM3FloatingActionButton({
   required BuildContext context,
@@ -17,26 +19,34 @@ Widget buildM3FloatingActionButton({
   Color? borderColor,
 }) {
   final colorScheme = Theme.of(context).colorScheme;
+  final retroExt = RetroPixelThemeExtension.maybeOf(context);
+  final bool isRetro = retroExt?.isRetroPixel ?? false;
   final defaultBg = colorScheme.surfaceContainerHigh.withValues(alpha: 0.85);
-  final defaultBorder = colorScheme.outlineVariant.withValues(alpha: 0.3);
+  final defaultBorder = isRetro
+      ? retroExt!.borderColor
+      : colorScheme.outlineVariant.withValues(alpha: 0.3);
 
   return Container(
     width: 46,
     height: 46,
     decoration: BoxDecoration(
       color: backgroundColor ?? defaultBg,
-      shape: BoxShape.circle,
-      border: Border.all(color: borderColor ?? defaultBorder, width: 1.2),
-      boxShadow: const [
+      shape: isRetro ? BoxShape.rectangle : BoxShape.circle,
+      borderRadius: isRetro ? BorderRadius.circular(retroExt!.pixelRadius) : null,
+      border: Border.all(
+        color: borderColor ?? defaultBorder,
+        width: isRetro ? retroExt!.borderWidth : 1.2,
+      ),
+      boxShadow: [
         BoxShadow(
-          color: Colors.black26,
-          blurRadius: 8,
-          offset: Offset(0, 3),
+          color: isRetro ? retroExt!.shadowColor : Colors.black26,
+          blurRadius: isRetro ? 0 : 8,
+          offset: isRetro ? const Offset(3, 3) : const Offset(0, 3),
         ),
       ],
     ),
     child: TvFocusWrapper(
-      borderRadius: 23.0,
+      borderRadius: isRetro ? retroExt!.pixelRadius : 23.0,
       onTap: onTap,
       child: Center(child: child),
     ),
@@ -51,25 +61,32 @@ Widget buildM3FloatingPillButton({
   Color? borderColor,
 }) {
   final colorScheme = Theme.of(context).colorScheme;
+  final retroExt = RetroPixelThemeExtension.maybeOf(context);
+  final bool isRetro = retroExt?.isRetroPixel ?? false;
   final defaultBg = colorScheme.surfaceContainerHigh.withValues(alpha: 0.85);
-  final defaultBorder = colorScheme.outlineVariant.withValues(alpha: 0.3);
+  final defaultBorder = isRetro
+      ? retroExt!.borderColor
+      : colorScheme.outlineVariant.withValues(alpha: 0.3);
 
   return Container(
     height: 42,
     decoration: BoxDecoration(
       color: backgroundColor ?? defaultBg,
-      borderRadius: BorderRadius.circular(24.0),
-      border: Border.all(color: borderColor ?? defaultBorder, width: 1.2),
-      boxShadow: const [
+      borderRadius: BorderRadius.circular(isRetro ? retroExt!.pixelRadius : 24.0),
+      border: Border.all(
+        color: borderColor ?? defaultBorder,
+        width: isRetro ? retroExt!.borderWidth : 1.2,
+      ),
+      boxShadow: [
         BoxShadow(
-          color: Colors.black26,
-          blurRadius: 8,
-          offset: Offset(0, 3),
+          color: isRetro ? retroExt!.shadowColor : Colors.black26,
+          blurRadius: isRetro ? 0 : 8,
+          offset: isRetro ? const Offset(3, 3) : const Offset(0, 3),
         ),
       ],
     ),
     child: TvFocusWrapper(
-      borderRadius: 24.0,
+      borderRadius: isRetro ? retroExt!.pixelRadius : 24.0,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 6.0),
@@ -86,43 +103,57 @@ Widget buildM3FloatingPillButton({
 Widget buildActionButton({
   required BuildContext context,
   required IconData icon,
+  String? pixelAsset,
+  double pixelOpacity = 1.0,
   required Color iconColor,
   required VoidCallback onTap,
   String? tooltip,
 }) {
+  final retroExt = RetroPixelThemeExtension.maybeOf(context);
+  final bool isRetro = retroExt?.isRetroPixel ?? false;
+
   return Tooltip(
     message: tooltip ?? '',
     child: TvFocusWrapper(
-      borderRadius: 23.0,
+      borderRadius: isRetro ? retroExt!.pixelRadius : 23.0,
       onTap: onTap,
       child: Container(
         width: 46,
         height: 46,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
+          shape: isRetro ? BoxShape.rectangle : BoxShape.circle,
+          borderRadius: isRetro ? BorderRadius.circular(retroExt!.pixelRadius) : null,
           color: iconColor != Colors.white
               ? iconColor.withValues(alpha: 0.2)
               : Colors.white.withValues(alpha: 0.1),
           border: Border.all(
             color: iconColor != Colors.white
-                ? iconColor.withValues(alpha: 0.5)
-                : Colors.white.withValues(alpha: 0.2),
-            width: 1.2,
+                ? iconColor.withValues(alpha: isRetro ? 0.85 : 0.5)
+                : (isRetro
+                    ? retroExt!.borderColor
+                    : Colors.white.withValues(alpha: 0.2)),
+            width: isRetro ? retroExt!.borderWidth : 1.2,
           ),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(
-              color: Colors.black26,
-              blurRadius: 8,
-              offset: Offset(0, 3),
+              color: isRetro ? retroExt!.shadowColor : Colors.black26,
+              blurRadius: isRetro ? 0 : 8,
+              offset: isRetro ? const Offset(3, 3) : const Offset(0, 3),
             ),
           ],
         ),
         child: Center(
-          child: Icon(
-            icon,
-            color: iconColor,
-            size: 22,
-          ),
+          child: isRetro && pixelAsset != null
+              ? RetroPixelSprite(
+                  assetPath: pixelAsset,
+                  size: 22,
+                  opacity: pixelOpacity,
+                )
+              : Icon(
+                  icon,
+                  color: iconColor,
+                  size: 22,
+                ),
         ),
       ),
     ),
@@ -194,6 +225,8 @@ class _MovieWatchlistButtonState extends State<MovieWatchlistButton> {
       return buildActionButton(
         context: context,
         icon: isWatchlist == true ? Icons.bookmark : Icons.bookmark_border,
+        pixelAsset: RetroPixelAssets.bookmark,
+        pixelOpacity: isWatchlist == true ? 1.0 : 0.45,
         iconColor: isWatchlist == true ? activeColor : Colors.white,
         tooltip: isWatchlist == true ? 'Remove from Watchlist' : 'Add to Watchlist',
         onTap: _toggleWatchlist,
@@ -208,8 +241,10 @@ class _MovieWatchlistButtonState extends State<MovieWatchlistButton> {
             ? activeColor.withValues(alpha: 0.6)
             : null,
         onTap: _toggleWatchlist,
-        child: Icon(
-          isWatchlist == true ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+        child: RetroAdaptiveIcon(
+          icon: isWatchlist == true ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+          pixelAsset: RetroPixelAssets.bookmark,
+          pixelOpacity: isWatchlist == true ? 1.0 : 0.45,
           color: isWatchlist == true ? activeColor : Colors.white,
           size: 22,
         ),
@@ -282,6 +317,8 @@ class _MovieFavoriteButtonState extends State<MovieFavoriteButton> {
       return buildActionButton(
         context: context,
         icon: isFavorite == true ? Icons.favorite : Icons.favorite_border,
+        pixelAsset: RetroPixelAssets.heart,
+        pixelOpacity: isFavorite == true ? 1.0 : 0.45,
         iconColor: isFavorite == true ? Colors.redAccent : Colors.white,
         tooltip: isFavorite == true ? 'Remove from Favorites' : 'Add to Favorites',
         onTap: _toggleFavorite,
@@ -296,8 +333,10 @@ class _MovieFavoriteButtonState extends State<MovieFavoriteButton> {
             ? Colors.redAccent.withValues(alpha: 0.6)
             : null,
         onTap: _toggleFavorite,
-        child: Icon(
-          isFavorite == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        child: RetroAdaptiveIcon(
+          icon: isFavorite == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          pixelAsset: RetroPixelAssets.heart,
+          pixelOpacity: isFavorite == true ? 1.0 : 0.45,
           color: isFavorite == true ? Colors.redAccent : Colors.white,
           size: 22,
         ),
@@ -422,8 +461,9 @@ class _MovieWatchedButtonState extends State<MovieWatchedButton> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            _isWatched ? Icons.check_circle_rounded : Icons.visibility_outlined,
+          RetroAdaptiveIcon(
+            icon: _isWatched ? Icons.check_circle_rounded : Icons.visibility_outlined,
+            pixelAsset: _isWatched ? RetroPixelAssets.check : RetroPixelAssets.eye,
             color: _isWatched ? Colors.greenAccent : Colors.white,
             size: 18,
           ),
@@ -528,17 +568,30 @@ class _MovieRatingButtonState extends State<MovieRatingButton> {
                   });
                   profileRefreshNotifier.value++;
                 },
-                borderRadius: 16,
+                borderRadius: RetroPixelThemeExtension.radiusOr(context, 16),
                 speed: ExpressiveSpeed.fast,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Text(
-                    ' 🗑️ Delete Rating',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (RetroPixelThemeExtension.isActive(context)) ...[
+                        const RetroPixelSprite(
+                          assetPath: RetroPixelAssets.trash,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                      ] else
+                        const Text(' 🗑️ ', style: TextStyle(fontSize: 18)),
+                      const Text(
+                        'Delete Rating',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -565,13 +618,23 @@ class _MovieRatingButtonState extends State<MovieRatingButton> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: Colors.amber.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+              borderRadius: BorderRadius.circular(
+                  RetroPixelThemeExtension.radiusOr(context, 16)),
+              border: Border.all(
+                color: Colors.amber.withValues(
+                    alpha: RetroPixelThemeExtension.isActive(context) ? 0.8 : 0.4),
+                width: RetroPixelThemeExtension.isActive(context) ? 2.0 : 1.0,
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                const RetroAdaptiveIcon(
+                  icon: Icons.star_rounded,
+                  pixelAsset: RetroPixelAssets.star,
+                  color: Colors.amber,
+                  size: 18,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   _userRating!.toStringAsFixed(1),
@@ -588,6 +651,8 @@ class _MovieRatingButtonState extends State<MovieRatingButton> {
         return buildActionButton(
           context: context,
           icon: Icons.add_reaction_rounded,
+          pixelAsset: RetroPixelAssets.star,
+          pixelOpacity: 0.55,
           iconColor: Colors.white,
           tooltip: 'Rate Movie',
           onTap: _showRatingModal,
@@ -603,7 +668,12 @@ class _MovieRatingButtonState extends State<MovieRatingButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+              const RetroAdaptiveIcon(
+                icon: Icons.star_rounded,
+                pixelAsset: RetroPixelAssets.star,
+                color: Colors.amber,
+                size: 18,
+              ),
               const SizedBox(width: 4),
               Text(
                 _userRating!.toStringAsFixed(1),
@@ -619,8 +689,10 @@ class _MovieRatingButtonState extends State<MovieRatingButton> {
         return buildM3FloatingActionButton(
           context: context,
           onTap: _showRatingModal,
-          child: const Icon(
-            Icons.star_outline_rounded,
+          child: const RetroAdaptiveIcon(
+            icon: Icons.star_outline_rounded,
+            pixelAsset: RetroPixelAssets.star,
+            pixelOpacity: 0.55,
             color: Colors.white,
             size: 22,
           ),

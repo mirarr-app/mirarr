@@ -141,7 +141,11 @@ class _LoginPageState extends State<LoginPage> {
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.settings_outlined, color: colorScheme.onSurface),
+            icon: RetroAdaptiveIcon(
+              icon: Icons.settings_outlined,
+              pixelAsset: RetroPixelAssets.gear,
+              color: colorScheme.onSurface,
+            ),
             onPressed: () {
               Navigator.push(
                 context,

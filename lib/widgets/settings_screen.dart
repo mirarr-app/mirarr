@@ -295,7 +295,11 @@ class _SettingsPageState extends State<SettingsPage> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: colorScheme.onSurface),
+          icon: RetroAdaptiveIcon(
+            icon: Icons.arrow_back_rounded,
+            pixelAsset: RetroPixelAssets.arrowLeft,
+            color: colorScheme.onSurface,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: Row(
@@ -600,7 +604,11 @@ class _SettingsPageState extends State<SettingsPage> {
                                         height: 16,
                                         child: M3ExpressiveSpinner(size: 16),
                                       )
-                                    : const Icon(Icons.sync_rounded, size: 18),
+                                    : const RetroAdaptiveIcon(
+                                        icon: Icons.sync_rounded,
+                                        pixelAsset: RetroPixelAssets.sync,
+                                        size: 18,
+                                      ),
                                 label: Text(
                                   cloudflareProvider.isSyncing
                                       ? 'Syncing...'
@@ -610,7 +618,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                   backgroundColor: colorScheme.primary,
                                   foregroundColor: colorScheme.onPrimary,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
+                                    borderRadius: BorderRadius.circular(
+                                        RetroPixelThemeExtension.radiusOr(
+                                            context, 24)),
                                   ),
                                 ),
                               ),
@@ -618,13 +628,19 @@ class _SettingsPageState extends State<SettingsPage> {
                                 onPressed: cloudflareProvider.isSyncing
                                     ? null
                                     : _forceUploadWatchHistory,
-                                icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+                                icon: const RetroAdaptiveIcon(
+                                  icon: Icons.cloud_upload_rounded,
+                                  pixelAsset: RetroPixelAssets.floppy,
+                                  size: 18,
+                                ),
                                 label: const Text('Force Upload'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: colorScheme.onSurface,
                                   side: BorderSide(color: colorScheme.outlineVariant),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
+                                    borderRadius: BorderRadius.circular(
+                                        RetroPixelThemeExtension.radiusOr(
+                                            context, 24)),
                                   ),
                                 ),
                               ),
@@ -632,13 +648,19 @@ class _SettingsPageState extends State<SettingsPage> {
                                 onPressed: cloudflareProvider.isSyncing
                                     ? null
                                     : _forceDownloadWatchHistory,
-                                icon: const Icon(Icons.cloud_download_rounded, size: 18),
+                                icon: const RetroAdaptiveIcon(
+                                  icon: Icons.cloud_download_rounded,
+                                  pixelAsset: RetroPixelAssets.download,
+                                  size: 18,
+                                ),
                                 label: const Text('Force Download'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: colorScheme.onSurface,
                                   side: BorderSide(color: colorScheme.outlineVariant),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
+                                    borderRadius: BorderRadius.circular(
+                                        RetroPixelThemeExtension.radiusOr(
+                                            context, 24)),
                                   ),
                                 ),
                               ),
@@ -654,13 +676,20 @@ class _SettingsPageState extends State<SettingsPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                        RetroPixelThemeExtension.radiusOr(context, 20))),
                 tileColor: colorScheme.surfaceContainerHigh,
                 title: Text('Cloudflare Setup Guide', style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold)),
                 onTap: () {
                   launchUrl(Uri.parse('https://github.com/parsamrrelax/mirarr/blob/main/CLOUDFLARE_SETUP.md'));
                 },
-                trailing: Icon(Icons.arrow_forward_ios_rounded, color: colorScheme.primary, size: 18),
+                trailing: RetroAdaptiveIcon(
+                  icon: Icons.arrow_forward_ios_rounded,
+                  pixelAsset: RetroPixelAssets.arrowRight,
+                  color: colorScheme.primary,
+                  size: 18,
+                ),
               ),
             ),
 
@@ -679,10 +708,11 @@ class _SettingsPageState extends State<SettingsPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: RetroPixelThemeExtension.adaptiveDecoration(
+                  context,
+                  fallbackRadius: 24,
                   color: colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.2)),
+                  fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.2),
                 ),
                 padding: const EdgeInsets.all(20.0),
                 child: Column(
@@ -690,7 +720,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.import_contacts_rounded, color: colorScheme.primary, size: 28),
+                        RetroAdaptiveIcon(
+                          icon: Icons.import_contacts_rounded,
+                          pixelAsset: RetroPixelAssets.book,
+                          color: colorScheme.primary,
+                          size: 28,
+                        ),
                         const SizedBox(width: 12),
                         Text(
                           'Import from Letterboxd',
@@ -716,25 +751,37 @@ class _SettingsPageState extends State<SettingsPage> {
                       children: [
                         OutlinedButton.icon(
                           onPressed: _openLetterboxdSettings,
-                          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                          icon: const RetroAdaptiveIcon(
+                            icon: Icons.open_in_new_rounded,
+                            pixelAsset: RetroPixelAssets.globe,
+                            size: 18,
+                          ),
                           label: const Text('Open Letterboxd'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colorScheme.onSurface,
                             side: BorderSide(color: colorScheme.outlineVariant),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.circular(
+                                  RetroPixelThemeExtension.radiusOr(
+                                      context, 24)),
                             ),
                           ),
                         ),
                         FilledButton.icon(
                           onPressed: _importLetterboxdCsv,
-                          icon: const Icon(Icons.file_upload_rounded, size: 18),
+                          icon: const RetroAdaptiveIcon(
+                            icon: Icons.file_upload_rounded,
+                            pixelAsset: RetroPixelAssets.folder,
+                            size: 18,
+                          ),
                           label: const Text('Select watched.csv'),
                           style: FilledButton.styleFrom(
                             backgroundColor: colorScheme.primary,
                             foregroundColor: colorScheme.onPrimary,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.circular(
+                                  RetroPixelThemeExtension.radiusOr(
+                                      context, 24)),
                             ),
                           ),
                         ),

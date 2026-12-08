@@ -148,7 +148,12 @@ class _SerieDetailPageDesktop extends StatelessWidget {
                                             _buildRatingBadge(
                                               label: 'TMDB',
                                               score: score.toStringAsFixed(1),
-                                              icon: const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                                              icon: const RetroAdaptiveIcon(
+                                                icon: Icons.star_rounded,
+                                                pixelAsset: RetroPixelAssets.star,
+                                                color: Colors.amber,
+                                                size: 18,
+                                              ),
                                               context: context,
                                             ),
                                           ValueListenableBuilder<String?>(
@@ -160,7 +165,12 @@ class _SerieDetailPageDesktop extends StatelessWidget {
                                               return _buildRatingBadge(
                                                 label: 'IMDb',
                                                 score: rating,
-                                                icon: const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                                                icon: const RetroAdaptiveIcon(
+                                                  icon: Icons.star_rounded,
+                                                  pixelAsset: RetroPixelAssets.star,
+                                                  color: Colors.amber,
+                                                  size: 18,
+                                                ),
                                                 context: context,
                                               );
                                             },
@@ -257,12 +267,14 @@ class _SerieDetailPageDesktop extends StatelessWidget {
                                               region == 'iran' && hasF2MResults;
 
                                           final detailsBtn = _buildPrimaryButton(
+                                            context: context,
                                             text: 'Details',
                                             backgroundColor:
                                                 getSeriesColor(context, widget.serieId),
                                             textStyle:
                                                 getSeriesButtonTextStyle(widget.serieId),
                                             icon: Icons.info_outline_rounded,
+                                            pixelAsset: RetroPixelAssets.scroll,
                                             onPressed: () => seasonsAndEpisodes(
                                               context,
                                               widget.serieId,
@@ -283,9 +295,11 @@ class _SerieDetailPageDesktop extends StatelessWidget {
                                             children: [
                                               detailsBtn,
                                               _buildSecondaryButton(
+                                                context: context,
                                                 text: 'Download',
                                                 textStyle: getSeriesButtonTextStyle(widget.serieId),
                                                 icon: Icons.download_rounded,
+                                                pixelAsset: RetroPixelAssets.download,
                                                 onPressed: () {
                                                   Navigator.push(
                                                     context,
@@ -501,12 +515,18 @@ class _SerieDetailPageDesktop extends StatelessWidget {
     required Widget icon,
     required BuildContext context,
   }) {
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        borderRadius: BorderRadius.circular(isRetro ? 2 : 12),
+        border: Border.all(
+          color: isRetro
+              ? RetroPixelThemeExtension.retro.borderColor
+              : Colors.white.withValues(alpha: 0.1),
+          width: isRetro ? 1.5 : 1.0,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -527,26 +547,38 @@ class _SerieDetailPageDesktop extends StatelessWidget {
   }
 
   Widget _buildPrimaryButton({
+    required BuildContext context,
     required String text,
     required Color backgroundColor,
     required TextStyle textStyle,
     required VoidCallback onPressed,
     required IconData icon,
+    String? pixelAsset,
   }) {
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
+    final double radius = isRetro ? 2.0 : 14.0;
     return InkWell(
       onTap: onPressed,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(radius),
       child: Container(
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(radius),
+          border: isRetro
+              ? Border.all(
+                  color: RetroPixelThemeExtension.retro.highlightBorderColor,
+                  width: 2.0,
+                )
+              : null,
           boxShadow: [
             BoxShadow(
-              color: backgroundColor.withValues(alpha: 0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              color: isRetro
+                  ? RetroPixelThemeExtension.retro.shadowColor
+                  : backgroundColor.withValues(alpha: 0.3),
+              blurRadius: isRetro ? 0 : 12,
+              offset: isRetro ? const Offset(4, 4) : const Offset(0, 4),
             )
           ],
         ),
@@ -554,7 +586,10 @@ class _SerieDetailPageDesktop extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: textStyle.color, size: 20),
+            if (isRetro && pixelAsset != null)
+              RetroPixelSprite(assetPath: pixelAsset, size: 20)
+            else
+              Icon(icon, color: textStyle.color, size: 20),
             const SizedBox(width: 8),
             Text(
               text,
@@ -571,27 +606,39 @@ class _SerieDetailPageDesktop extends StatelessWidget {
   }
 
   Widget _buildSecondaryButton({
+    required BuildContext context,
     required String text,
     required TextStyle textStyle,
     required VoidCallback onPressed,
     required IconData icon,
+    String? pixelAsset,
   }) {
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
+    final double radius = isRetro ? 2.0 : 14.0;
     return InkWell(
       onTap: onPressed,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(radius),
       child: Container(
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(
+            color: isRetro
+                ? RetroPixelThemeExtension.retro.borderColor
+                : Colors.white.withValues(alpha: 0.12),
+            width: isRetro ? 2.0 : 1.0,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.white, size: 20),
+            if (isRetro && pixelAsset != null)
+              RetroPixelSprite(assetPath: pixelAsset, size: 20)
+            else
+              Icon(icon, color: Colors.white, size: 20),
             const SizedBox(width: 8),
             Text(
               text,

@@ -56,6 +56,39 @@ class RetroPixelSprite extends StatelessWidget {
   }
 }
 
+/// Renders a [RetroPixelSprite] when the Retro Pixel theme is active,
+/// falling back to a standard Material [Icon] otherwise.
+class RetroAdaptiveIcon extends StatelessWidget {
+  final IconData icon;
+  final String pixelAsset;
+  final double size;
+  final Color? color;
+  final double pixelOpacity;
+  final double? pixelSize;
+
+  const RetroAdaptiveIcon({
+    super.key,
+    required this.icon,
+    required this.pixelAsset,
+    this.size = 24.0,
+    this.color,
+    this.pixelOpacity = 1.0,
+    this.pixelSize,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (RetroPixelThemeExtension.isActive(context)) {
+      return RetroPixelSprite(
+        assetPath: pixelAsset,
+        size: pixelSize ?? size,
+        opacity: pixelOpacity,
+      );
+    }
+    return Icon(icon, size: size, color: color);
+  }
+}
+
 /// Retro 8-bit framed badge displaying a crisp pixel sprite.
 class RetroPixelIconFrame extends StatelessWidget {
   final String assetPath;

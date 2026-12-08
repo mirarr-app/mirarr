@@ -23,6 +23,24 @@ class RetroPixelAssets {
   static const String vhs = '$_base/vhs.png';
   static const String palette = '$_base/palette.png';
   static const String trophy = '$_base/trophy.png';
+  static const String arrowLeft = '$_base/arrow_left.png';
+  static const String arrowRight = '$_base/arrow_right.png';
+  static const String bookmark = '$_base/bookmark.png';
+  static const String check = '$_base/check.png';
+  static const String clock = '$_base/clock.png';
+  static const String download = '$_base/download.png';
+  static const String eye = '$_base/eye.png';
+  static const String folder = '$_base/folder.png';
+  static const String globe = '$_base/globe.png';
+  static const String menu = '$_base/menu.png';
+  static const String picture = '$_base/picture.png';
+  static const String play = '$_base/play.png';
+  static const String power = '$_base/power.png';
+  static const String rss = '$_base/rss.png';
+  static const String scroll = '$_base/scroll.png';
+  static const String sync = '$_base/sync.png';
+  static const String trash = '$_base/trash.png';
+  static const String warning = '$_base/warning.png';
 }
 
 /// ThemeExtension marking and styling the Retro Pixel theme.
@@ -108,6 +126,35 @@ class RetroPixelThemeExtension
                 offset: const Offset(3, 3),
               ),
             ]
+          : null,
+    );
+  }
+
+  static BoxDecoration adaptiveDecoration(
+    BuildContext context, {
+    required double fallbackRadius,
+    Color? color,
+    Color? fallbackBorderColor,
+    double fallbackBorderWidth = 1.0,
+    Color? retroBorderColor,
+    bool selected = false,
+    bool includeShadow = false,
+  }) {
+    final theme = Theme.of(context);
+    if (isActive(context)) {
+      return panelDecoration(
+        context,
+        color: color,
+        borderColor: retroBorderColor,
+        selected: selected,
+        includeShadow: includeShadow,
+      );
+    }
+    return BoxDecoration(
+      color: color ?? theme.colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(fallbackRadius),
+      border: fallbackBorderColor != null
+          ? Border.all(color: fallbackBorderColor, width: fallbackBorderWidth)
           : null,
     );
   }
