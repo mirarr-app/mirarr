@@ -49,6 +49,8 @@ class _SettingsPageState extends State<SettingsPage> {
           Provider.of<CloudflareProvider>(context, listen: false);
       _workerUrlController.text = cloudflareProvider.workerUrl ?? '';
       _workerPasswordController.text = cloudflareProvider.password ?? '';
+      Provider.of<ThemeProvider>(context, listen: false)
+          .ensureRetroPixelFontLoaded();
       _loadSyncStatus();
     });
   }
@@ -1216,7 +1218,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,
-                              fontFamily: 'RobotoMono',
+                              fontFamily: 'PixelifySans',
                               fontWeight: FontWeight.w700,
                             ),
                           ),

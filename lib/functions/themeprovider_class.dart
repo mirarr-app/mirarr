@@ -34,10 +34,15 @@ class ThemeProvider extends ChangeNotifier {
 
   ThemeData get currentTheme => _currentTheme;
 
+  Future<void> ensureRetroPixelFontLoaded() => _loadSecondaryFont(
+        'PixelifySans',
+        'assets/fonts/PixelifySans-VariableFont_wght.ttf',
+      );
+
   Future<void> _ensureFontLoadedForTheme(ThemeData theme) async {
-    if (theme == AppThemes.retroPixelTheme ||
-        theme == AppThemes.monoFontTheme ||
-        theme == _omarchyTheme) {
+    if (theme == AppThemes.retroPixelTheme) {
+      await ensureRetroPixelFontLoaded();
+    } else if (theme == AppThemes.monoFontTheme || theme == _omarchyTheme) {
       await _loadSecondaryFont(
         'RobotoMono',
         'assets/fonts/RobotoMono-VariableFont_wght.ttf',
@@ -749,7 +754,7 @@ class AppThemes {
       surfaceTint: primary,
     );
 
-    const fontFamily = 'RobotoMono';
+    const fontFamily = 'PixelifySans';
     final TextTheme baseTextTheme = ThemeData.dark().textTheme;
     final TextTheme pixelTextTheme = baseTextTheme.apply(
       fontFamily: fontFamily,

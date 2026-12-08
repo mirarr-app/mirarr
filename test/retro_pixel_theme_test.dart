@@ -43,6 +43,18 @@ void main() {
       expect(theme.scaffoldBackgroundColor, equals(const Color(0xFF100E1A)));
       expect(theme.colorScheme.primary, equals(const Color(0xFFFFC83D)));
       expect(theme.colorScheme.secondary, equals(const Color(0xFF3CF2E6)));
+      expect(theme.textTheme.bodyMedium?.fontFamily, equals('PixelifySans'));
+      expect(theme.textTheme.titleLarge?.fontFamily, equals('PixelifySans'));
+    });
+
+    test('Pixelify Sans font asset loads cleanly', () async {
+      final fontData =
+          await rootBundle.load('assets/fonts/PixelifySans-VariableFont_wght.ttf');
+      expect(fontData.lengthInBytes, greaterThan(10000));
+
+      final loader = FontLoader('PixelifySans')
+        ..addFont(Future.value(fontData));
+      await loader.load();
     });
 
     test('ThemeProvider persists and restores retro_pixel theme', () async {

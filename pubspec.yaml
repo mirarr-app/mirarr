@@ -57,6 +57,7 @@ flutter:
     - assets/fonts/Poppins-Medium.ttf
     - assets/fonts/RobotoMono-VariableFont_wght.ttf
     - assets/fonts/nothing.ttf
+    - assets/fonts/PixelifySans-VariableFont_wght.ttf
   fonts:
     # Only PlusJakartaSans is registered as a manifest font so web startup
     # downloads this one font (plus MaterialIcons) instead of every face.

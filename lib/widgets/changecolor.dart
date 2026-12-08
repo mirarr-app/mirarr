@@ -110,6 +110,7 @@ class SettingsPage extends StatelessWidget {
                   title: Text(
                     item['name'] as String,
                     style: theme.textTheme.titleSmall?.copyWith(
+                      fontFamily: itemSprite != null ? 'PixelifySans' : null,
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                       color: isSelected ? colorScheme.primary : colorScheme.onSurface,
                     ),
