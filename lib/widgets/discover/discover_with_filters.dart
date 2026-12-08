@@ -8,6 +8,8 @@ import 'package:Mirarr/moviesPage/functions/on_tap_movie.dart';
 import 'package:Mirarr/moviesPage/models/movie.dart';
 import 'package:Mirarr/widgets/discover/genre_chips.dart';
 import 'package:Mirarr/widgets/tv_focus_wrapper.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:Mirarr/widgets/bottom_bar.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -773,8 +775,9 @@ class _DiscoverMoviesPageState extends State<DiscoverMoviesPage>
             Expanded(
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.star_rounded,
+                  const RetroAdaptiveIcon(
+                    icon: Icons.star_rounded,
+                    pixelAsset: RetroPixelAssets.star,
                     size: 18,
                     color: Colors.amber,
                   ),
@@ -899,7 +902,12 @@ class _DiscoverMoviesPageState extends State<DiscoverMoviesPage>
                   ),
                 ),
               const SizedBox(width: 8),
-              Icon(Icons.arrow_forward_ios, color: colorScheme.primary, size: 16),
+              RetroAdaptiveIcon(
+                icon: Icons.arrow_forward_ios,
+                pixelAsset: RetroPixelAssets.arrowRight,
+                color: colorScheme.primary,
+                size: 16,
+              ),
             ],
           ),
           onTap: () => _showGenreBottomSheet(context),
@@ -943,14 +951,20 @@ class _DiscoverMoviesPageState extends State<DiscoverMoviesPage>
       width: double.infinity,
       height: 46,
       child: ElevatedButton.icon(
-        icon: Icon(Icons.search_rounded, color: colorScheme.onPrimary, size: 20),
+        icon: RetroAdaptiveIcon(
+          icon: Icons.search_rounded,
+          pixelAsset: RetroPixelAssets.search,
+          color: colorScheme.onPrimary,
+          size: 20,
+        ),
         style: ElevatedButton.styleFrom(
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(
+                RetroPixelThemeExtension.radiusOr(context, 12)),
           ),
-          elevation: 2,
+          elevation: RetroPixelThemeExtension.isActive(context) ? 0 : 2,
         ),
         onPressed: () => _fetchMovies(context),
         label: Text(
@@ -979,9 +993,11 @@ class _DiscoverMoviesPageState extends State<DiscoverMoviesPage>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.error_outline_rounded,
+              RetroAdaptiveIcon(
+                icon: Icons.error_outline_rounded,
+                pixelAsset: RetroPixelAssets.warning,
                 size: 64,
+                pixelSize: 48,
                 color: colorScheme.error.withValues(alpha: 0.7),
               ),
               const SizedBox(height: 16),
@@ -1019,7 +1035,12 @@ class _DiscoverMoviesPageState extends State<DiscoverMoviesPage>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.refresh_rounded, color: colorScheme.onPrimary, size: 18),
+                      RetroAdaptiveIcon(
+                        icon: Icons.refresh_rounded,
+                        pixelAsset: RetroPixelAssets.sync,
+                        color: colorScheme.onPrimary,
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'Retry',
@@ -1044,11 +1065,16 @@ class _DiscoverMoviesPageState extends State<DiscoverMoviesPage>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                _hasSearched
+              RetroAdaptiveIcon(
+                icon: _hasSearched
                     ? Icons.search_off_rounded
                     : Icons.movie_filter_outlined,
+                pixelAsset: _hasSearched
+                    ? RetroPixelAssets.search
+                    : RetroPixelAssets.popcorn,
                 size: 64,
+                pixelSize: 56,
+                pixelOpacity: 0.75,
                 color: colorScheme.outlineVariant.withValues(alpha: 0.4),
               ),
               const SizedBox(height: 16),
@@ -1318,7 +1344,12 @@ class _DiscoverMoviesPageState extends State<DiscoverMoviesPage>
           child: ExpansionTile(
             title: Row(
               children: [
-                Icon(Icons.filter_list_rounded, color: colorScheme.primary),
+                RetroAdaptiveIcon(
+                  icon: Icons.filter_list_rounded,
+                  pixelAsset: RetroPixelAssets.menu,
+                  color: colorScheme.primary,
+                  size: 22,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'Search Filters',

@@ -10,8 +10,10 @@ import 'package:Mirarr/widgets/rss_screen.dart';
 import 'package:Mirarr/widgets/settings_screen.dart';
 import 'package:Mirarr/widgets/watchlist_calendar_screen.dart';
 import 'package:Mirarr/utils/expressive_motion.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/expressive_interactive_container.dart';
 import 'package:Mirarr/widgets/expressive_page_route.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:hive/hive.dart';
@@ -29,7 +31,9 @@ import 'package:Mirarr/widgets/tv_focus_wrapper.dart';
 
 
 class ProfilePage extends StatefulWidget {
-  ProfilePage({Key? key}) : super(key: key);
+  final bool fetchOnInit;
+
+  const ProfilePage({Key? key, this.fetchOnInit = true}) : super(key: key);
 
   @override
   _ProfilePageState createState() => _ProfilePageState();
@@ -96,7 +100,9 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     _nav = context.read<NavigationProvider>()..addListener(_onNavChanged);
     _lastIndex = _nav.currentIndex;
-    checkInternetAndFetchData();
+    if (widget.fetchOnInit) {
+      checkInternetAndFetchData();
+    }
     profileRefreshNotifier.addListener(_onProfileRefreshRequest);
   }
 
@@ -704,15 +710,25 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (BuildContext context) {
         final colorScheme = Theme.of(context).colorScheme;
         final textTheme = Theme.of(context).textTheme;
+        final bool isRetro = RetroPixelThemeExtension.isActive(context);
+        final double radius = isRetro ? 2.0 : 24.0;
 
         return AlertDialog(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(isRetro ? 2.0 : 28.0),
             side: BorderSide(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+              color: isRetro
+                  ? colorScheme.primary
+                  : colorScheme.outlineVariant.withValues(alpha: 0.3),
+              width: isRetro ? 2.0 : 1.0,
             ),
           ),
-          icon: Icon(Icons.logout_rounded, color: colorScheme.error, size: 32),
+          icon: RetroAdaptiveIcon(
+            icon: Icons.logout_rounded,
+            pixelAsset: RetroPixelAssets.power,
+            color: colorScheme.error,
+            size: 32,
+          ),
           title: Text(
             'Logout',
             style: textTheme.titleLarge?.copyWith(
@@ -736,7 +752,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 foregroundColor: colorScheme.onSurface,
                 side: BorderSide(color: colorScheme.outlineVariant),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(radius),
                 ),
               ),
               child: const Text('Cancel'),
@@ -750,7 +766,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 backgroundColor: colorScheme.error,
                 foregroundColor: colorScheme.onError,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(radius),
                 ),
               ),
               child: const Text('Logout'),
@@ -763,26 +779,28 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildActionTile({
     required IconData icon,
+    required String pixelAsset,
     required String label,
     required VoidCallback onTap,
     Color? iconColor,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
 
     return Expanded(
       child: ExpressiveInteractiveContainer(
         onTap: onTap,
-        borderRadius: 20,
-        pressedBorderRadius: 26,
+        borderRadius: isRetro ? 2 : 20,
+        pressedBorderRadius: isRetro ? 2 : 26,
         speed: ExpressiveSpeed.fast,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        decoration: BoxDecoration(
+        decoration: RetroPixelThemeExtension.adaptiveDecoration(
+          context,
+          fallbackRadius: 20,
           color: colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.2),
-          ),
+          fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.2),
+          includeShadow: true,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -791,10 +809,19 @@ class _ProfilePageState extends State<ProfilePage> {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: (iconColor ?? colorScheme.primary).withValues(alpha: 0.12),
-                shape: BoxShape.circle,
+                shape: isRetro ? BoxShape.rectangle : BoxShape.circle,
+                borderRadius: isRetro ? BorderRadius.circular(2) : null,
+                border: isRetro
+                    ? Border.all(
+                        color: (iconColor ?? colorScheme.primary)
+                            .withValues(alpha: 0.5),
+                        width: 1.5,
+                      )
+                    : null,
               ),
-              child: Icon(
-                icon,
+              child: RetroAdaptiveIcon(
+                icon: icon,
+                pixelAsset: pixelAsset,
                 color: iconColor ?? colorScheme.primary,
                 size: 22,
               ),
@@ -818,6 +845,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final String username = _accountDetails?['username'] ?? 'Mirarr User';
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
 
     return Container(
       width: double.infinity,
@@ -830,11 +858,19 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: colorScheme.primaryContainer,
-                child: Icon(Icons.person_rounded, color: colorScheme.onPrimaryContainer, size: 26),
-              ),
+              if (isRetro)
+                const RetroPixelIconFrame(
+                  assetPath: RetroPixelAssets.account,
+                  spriteSize: 28,
+                  padding: 8,
+                  selected: true,
+                )
+              else
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: colorScheme.primaryContainer,
+                  child: Icon(Icons.person_rounded, color: colorScheme.onPrimaryContainer, size: 26),
+                ),
               const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -862,6 +898,7 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               _buildActionTile(
                 icon: Icons.calendar_month_outlined,
+                pixelAsset: RetroPixelAssets.clock,
                 label: 'Calendar',
                 onTap: () {
                   Navigator.push(
@@ -873,6 +910,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(width: 8),
               _buildActionTile(
                 icon: Icons.rss_feed_rounded,
+                pixelAsset: RetroPixelAssets.rss,
                 label: 'RSS Feed',
                 onTap: () {
                   Navigator.push(
@@ -884,6 +922,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(width: 8),
               _buildActionTile(
                 icon: Icons.settings_outlined,
+                pixelAsset: RetroPixelAssets.gear,
                 label: 'Settings',
                 onTap: () {
                   Navigator.push(
@@ -895,6 +934,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(width: 8),
               _buildActionTile(
                 icon: Icons.logout_rounded,
+                pixelAsset: RetroPixelAssets.power,
                 label: 'Logout',
                 iconColor: colorScheme.error,
                 onTap: () {
@@ -912,6 +952,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
 
     return Scaffold(
       extendBody: true,
@@ -921,12 +962,24 @@ class _ProfilePageState extends State<ProfilePage> {
         backgroundColor: colorScheme.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text(
-          'Profile',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-          ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isRetro) ...[
+              const RetroPixelSprite(
+                assetPath: RetroPixelAssets.account,
+                size: 24,
+              ),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              'Profile',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+              ),
+            ),
+          ],
         ),
       ),
       body: ScrollConfiguration(
@@ -949,7 +1002,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 Card(
                 shadowColor: Colors.black,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(isRetro ? 2 : 20),
+                  side: isRetro
+                      ? BorderSide(
+                          color: RetroPixelThemeExtension.retro.borderColor,
+                          width: 2,
+                        )
+                      : BorderSide.none,
                 ),
                 child: SingleChildScrollView(
                   child: Column(
@@ -973,8 +1032,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     ),
                                   ),
                                   const SizedBox(width: 5),
-                                  Icon(
-                                    Icons.arrow_forward_ios,
+                                  RetroAdaptiveIcon(
+                                    icon: Icons.arrow_forward_ios,
+                                    pixelAsset: RetroPixelAssets.arrowRight,
                                     color: colorScheme.primary,
                                     size: 16,
                                   ),
@@ -1051,8 +1111,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     ),
                                   ),
                                   const SizedBox(width: 5),
-                                  Icon(
-                                    Icons.arrow_forward_ios,
+                                  RetroAdaptiveIcon(
+                                    icon: Icons.arrow_forward_ios,
+                                    pixelAsset: RetroPixelAssets.arrowRight,
                                     color: colorScheme.primary,
                                     size: 16,
                                   ),
@@ -1177,8 +1238,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     ),
                                   ),
                                   const SizedBox(width: 5),
-                                  Icon(
-                                    Icons.arrow_forward_ios,
+                                  RetroAdaptiveIcon(
+                                    icon: Icons.arrow_forward_ios,
+                                    pixelAsset: RetroPixelAssets.arrowRight,
                                     color: colorScheme.primary,
                                     size: 16,
                                   ),
@@ -1256,8 +1318,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     ),
                                   ),
                                   const SizedBox(width: 5),
-                                  Icon(
-                                    Icons.arrow_forward_ios,
+                                  RetroAdaptiveIcon(
+                                    icon: Icons.arrow_forward_ios,
+                                    pixelAsset: RetroPixelAssets.arrowRight,
                                     color: colorScheme.primary,
                                     size: 16,
                                   ),
@@ -1335,8 +1398,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     ),
                                   ),
                                   const SizedBox(width: 5),
-                                  Icon(
-                                    Icons.arrow_forward_ios,
+                                  RetroAdaptiveIcon(
+                                    icon: Icons.arrow_forward_ios,
+                                    pixelAsset: RetroPixelAssets.arrowRight,
                                     color: colorScheme.primary,
                                     size: 16,
                                   ),
@@ -1416,8 +1480,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     ),
                                   ),
                                   const SizedBox(width: 5),
-                                  Icon(
-                                    Icons.arrow_forward_ios,
+                                  RetroAdaptiveIcon(
+                                    icon: Icons.arrow_forward_ios,
+                                    pixelAsset: RetroPixelAssets.arrowRight,
                                     color: colorScheme.primary,
                                     size: 16,
                                   ),
@@ -1495,8 +1560,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                     ),
                                   ),
                                   const SizedBox(width: 5),
-                                  Icon(
-                                    Icons.arrow_forward_ios,
+                                  RetroAdaptiveIcon(
+                                    icon: Icons.arrow_forward_ios,
+                                    pixelAsset: RetroPixelAssets.arrowRight,
                                     color: colorScheme.primary,
                                     size: 16,
                                   ),

@@ -6,7 +6,9 @@ import 'package:Mirarr/widgets/profile.dart';
 import 'package:Mirarr/moviesPage/UI/movie_action_buttons.dart';
 import 'package:Mirarr/widgets/expressive_interactive_container.dart';
 import 'package:Mirarr/utils/expressive_motion.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/custom_divider.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 
 class SerieWatchlistButton extends StatefulWidget {
   final int serieId;
@@ -73,6 +75,8 @@ class _SerieWatchlistButtonState extends State<SerieWatchlistButton> {
       return buildActionButton(
         context: context,
         icon: isWatchlist == true ? Icons.bookmark : Icons.bookmark_border,
+        pixelAsset: RetroPixelAssets.bookmark,
+        pixelOpacity: isWatchlist == true ? 1.0 : 0.45,
         iconColor: isWatchlist == true ? activeColor : Colors.white,
         tooltip: isWatchlist == true ? 'Remove from Watchlist' : 'Add to Watchlist',
         onTap: _toggleWatchlist,
@@ -87,8 +91,10 @@ class _SerieWatchlistButtonState extends State<SerieWatchlistButton> {
             ? activeColor.withValues(alpha: 0.6)
             : null,
         onTap: _toggleWatchlist,
-        child: Icon(
-          isWatchlist == true ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+        child: RetroAdaptiveIcon(
+          icon: isWatchlist == true ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+          pixelAsset: RetroPixelAssets.bookmark,
+          pixelOpacity: isWatchlist == true ? 1.0 : 0.45,
           color: isWatchlist == true ? activeColor : Colors.white,
           size: 22,
         ),
@@ -161,6 +167,8 @@ class _SerieFavoriteButtonState extends State<SerieFavoriteButton> {
       return buildActionButton(
         context: context,
         icon: isFavorite == true ? Icons.favorite : Icons.favorite_border,
+        pixelAsset: RetroPixelAssets.heart,
+        pixelOpacity: isFavorite == true ? 1.0 : 0.45,
         iconColor: isFavorite == true ? Colors.redAccent : Colors.white,
         tooltip: isFavorite == true ? 'Remove from Favorites' : 'Add to Favorites',
         onTap: _toggleFavorite,
@@ -175,8 +183,10 @@ class _SerieFavoriteButtonState extends State<SerieFavoriteButton> {
             ? Colors.redAccent.withValues(alpha: 0.6)
             : null,
         onTap: _toggleFavorite,
-        child: Icon(
-          isFavorite == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        child: RetroAdaptiveIcon(
+          icon: isFavorite == true ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          pixelAsset: RetroPixelAssets.heart,
+          pixelOpacity: isFavorite == true ? 1.0 : 0.45,
           color: isFavorite == true ? Colors.redAccent : Colors.white,
           size: 22,
         ),
@@ -272,17 +282,30 @@ class _SerieRatingButtonState extends State<SerieRatingButton> {
                   });
                   profileRefreshNotifier.value++;
                 },
-                borderRadius: 16,
+                borderRadius: RetroPixelThemeExtension.radiusOr(context, 16),
                 speed: ExpressiveSpeed.fast,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Text(
-                    ' 🗑️ Delete Rating',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (RetroPixelThemeExtension.isActive(context)) ...[
+                        const RetroPixelSprite(
+                          assetPath: RetroPixelAssets.trash,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                      ] else
+                        const Text(' 🗑️ ', style: TextStyle(fontSize: 18)),
+                      const Text(
+                        'Delete Rating',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -309,13 +332,23 @@ class _SerieRatingButtonState extends State<SerieRatingButton> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: Colors.amber.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+              borderRadius: BorderRadius.circular(
+                  RetroPixelThemeExtension.radiusOr(context, 16)),
+              border: Border.all(
+                color: Colors.amber.withValues(
+                    alpha: RetroPixelThemeExtension.isActive(context) ? 0.8 : 0.4),
+                width: RetroPixelThemeExtension.isActive(context) ? 2.0 : 1.0,
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                const RetroAdaptiveIcon(
+                  icon: Icons.star_rounded,
+                  pixelAsset: RetroPixelAssets.star,
+                  color: Colors.amber,
+                  size: 18,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   _userRating!.toStringAsFixed(1),
@@ -332,6 +365,8 @@ class _SerieRatingButtonState extends State<SerieRatingButton> {
         return buildActionButton(
           context: context,
           icon: Icons.add_reaction_rounded,
+          pixelAsset: RetroPixelAssets.star,
+          pixelOpacity: 0.55,
           iconColor: Colors.white,
           tooltip: 'Rate Show',
           onTap: _showRatingModal,
@@ -347,7 +382,12 @@ class _SerieRatingButtonState extends State<SerieRatingButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+              const RetroAdaptiveIcon(
+                icon: Icons.star_rounded,
+                pixelAsset: RetroPixelAssets.star,
+                color: Colors.amber,
+                size: 18,
+              ),
               const SizedBox(width: 4),
               Text(
                 _userRating!.toStringAsFixed(1),
@@ -363,8 +403,10 @@ class _SerieRatingButtonState extends State<SerieRatingButton> {
         return buildM3FloatingActionButton(
           context: context,
           onTap: _showRatingModal,
-          child: const Icon(
-            Icons.star_outline_rounded,
+          child: const RetroAdaptiveIcon(
+            icon: Icons.star_outline_rounded,
+            pixelAsset: RetroPixelAssets.star,
+            pixelOpacity: 0.55,
             color: Colors.white,
             size: 22,
           ),

@@ -7,6 +7,8 @@ import 'package:Mirarr/widgets/cast/crew-details.dart';
 import 'package:provider/provider.dart';
 import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/functions/get_base_url.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 
 void onTapCast(BuildContext context, int castId) {
   Navigator.push(
@@ -55,7 +57,8 @@ class _CastCrewCardState extends State<CastCrewCard> {
     final double width = widget.isDesktop ? 120.0 : 90.0;
     final double height = widget.isDesktop ? 190.0 : 145.0;
     final double imageHeight = widget.isDesktop ? 120.0 : 90.0;
-    final double borderRadius = widget.isDesktop ? 16.0 : 14.0;
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
+    final double borderRadius = isRetro ? 2.0 : (widget.isDesktop ? 16.0 : 14.0);
 
     final String name = widget.item['name'] ?? '';
     final String subtitle = widget.isCast
@@ -115,7 +118,7 @@ class _CastCrewCardState extends State<CastCrewCard> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(borderRadius - 1.0),
+                      top: Radius.circular(isRetro ? 0.0 : borderRadius - 1.0),
                     ),
                     child: SizedBox(
                       height: imageHeight,
@@ -131,15 +134,27 @@ class _CastCrewCardState extends State<CastCrewCard> {
                               ),
                               errorWidget: (context, url, error) => Container(
                                 color: colorScheme.surfaceContainerLow,
-                                child: Icon(Icons.person_rounded, color: colorScheme.onSurfaceVariant),
+                                child: RetroAdaptiveIcon(
+                                  icon: Icons.person_rounded,
+                                  pixelAsset: RetroPixelAssets.account,
+                                  color: colorScheme.onSurfaceVariant,
+                                  size: 32,
+                                ),
                               ),
                             )
                           : Container(
                               color: colorScheme.surfaceContainerLow,
-                              child: Image.asset(
-                                'assets/images/person.png',
-                                fit: BoxFit.cover,
-                              ),
+                              child: isRetro
+                                  ? const Center(
+                                      child: RetroPixelSprite(
+                                        assetPath: RetroPixelAssets.account,
+                                        size: 40,
+                                      ),
+                                    )
+                                  : Image.asset(
+                                      'assets/images/person.png',
+                                      fit: BoxFit.cover,
+                                    ),
                             ),
                     ),
                   ),
@@ -189,7 +204,6 @@ Widget buildCastCrewSkeletonRow({required bool isDesktop}) {
   final double height = isDesktop ? 215.0 : 165.0;
   final double cardWidth = isDesktop ? 120.0 : 90.0;
   final double cardHeight = isDesktop ? 190.0 : 145.0;
-  final double borderRadius = isDesktop ? 16.0 : 14.0;
   final outerPadding = isDesktop
       ? const EdgeInsets.fromLTRB(16, 12, 0, 12)
       : const EdgeInsets.fromLTRB(10, 8, 0, 8);
@@ -203,6 +217,10 @@ Widget buildCastCrewSkeletonRow({required bool isDesktop}) {
         itemCount: 6,
         physics: const NeverScrollableScrollPhysics(),
         itemBuilder: (context, index) {
+          final double borderRadius =
+              RetroPixelThemeExtension.isActive(context)
+                  ? 2.0
+                  : (isDesktop ? 16.0 : 14.0);
           return Padding(
             padding: outerPadding,
             child: Container(
