@@ -13,6 +13,8 @@ import 'package:Mirarr/widgets/models/person.dart';
 import 'package:Mirarr/widgets/person_result.dart';
 import 'package:Mirarr/widgets/tv_focus_wrapper.dart';
 import 'package:Mirarr/widgets/bottom_bar.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:Mirarr/services/api_client.dart';
@@ -196,15 +198,18 @@ class _SearchScreenState extends State<SearchScreen>
     }
   }
 
-  Widget _buildEmptyState(String message, IconData icon) {
+  Widget _buildEmptyState(String message, IconData icon, String pixelAsset) {
     final colorScheme = Theme.of(context).colorScheme;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            icon,
+          RetroAdaptiveIcon(
+            icon: icon,
+            pixelAsset: pixelAsset,
             size: 64,
+            pixelSize: 56,
+            pixelOpacity: 0.75,
             color: colorScheme.outlineVariant.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 16),
@@ -227,9 +232,12 @@ class _SearchScreenState extends State<SearchScreen>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.search_off_rounded,
+          RetroAdaptiveIcon(
+            icon: Icons.search_off_rounded,
+            pixelAsset: RetroPixelAssets.search,
             size: 64,
+            pixelSize: 56,
+            pixelOpacity: 0.5,
             color: colorScheme.outlineVariant.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 16),
@@ -249,7 +257,11 @@ class _SearchScreenState extends State<SearchScreen>
   Widget _buildMovieTab() {
     final query = _searchController.text.trim();
     if (query.isEmpty) {
-      return _buildEmptyState('Type to search for movies', Icons.movie_outlined);
+      return _buildEmptyState(
+        'Type to search for movies',
+        Icons.movie_outlined,
+        RetroPixelAssets.movies,
+      );
     }
     if (movieResults.isEmpty) {
       return _buildNoResultsState(query);
@@ -309,7 +321,11 @@ class _SearchScreenState extends State<SearchScreen>
   Widget _buildTvTab() {
     final query = _searchController.text.trim();
     if (query.isEmpty) {
-      return _buildEmptyState('Type to search for TV shows', Icons.tv_outlined);
+      return _buildEmptyState(
+        'Type to search for TV shows',
+        Icons.tv_outlined,
+        RetroPixelAssets.tv,
+      );
     }
     if (tvResults.isEmpty) {
       return _buildNoResultsState(query);
@@ -369,7 +385,11 @@ class _SearchScreenState extends State<SearchScreen>
   Widget _buildPeopleTab() {
     final query = _searchController.text.trim();
     if (query.isEmpty) {
-      return _buildEmptyState('Type to search for people', Icons.people_outline);
+      return _buildEmptyState(
+        'Type to search for people',
+        Icons.people_outline,
+        RetroPixelAssets.account,
+      );
     }
     if (personResults.isEmpty) {
       return _buildNoResultsState(query);
@@ -466,24 +486,32 @@ class _SearchScreenState extends State<SearchScreen>
                             color: colorScheme.onSurfaceVariant
                                 .withValues(alpha: 0.6),
                           ),
-                          prefixIcon: Icon(
-                            Icons.search_rounded,
+                          prefixIcon: RetroAdaptiveIcon(
+                            icon: Icons.search_rounded,
+                            pixelAsset: RetroPixelAssets.search,
                             color: colorScheme.onSurfaceVariant,
+                            size: 22,
                           ),
                           filled: true,
                           fillColor: colorScheme.surfaceContainerHigh,
                           focusedBorder: OutlineInputBorder(
                             borderSide: BorderSide(
                                 color: colorScheme.primary, width: 2),
-                            borderRadius: BorderRadius.circular(28),
+                            borderRadius: BorderRadius.circular(
+                                RetroPixelThemeExtension.radiusOr(context, 28)),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderSide: BorderSide(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.2),
-                              width: 1,
+                              color: RetroPixelThemeExtension.isActive(context)
+                                  ? RetroPixelThemeExtension.retro.borderColor
+                                  : colorScheme.outlineVariant
+                                      .withValues(alpha: 0.2),
+                              width: RetroPixelThemeExtension.isActive(context)
+                                  ? 2
+                                  : 1,
                             ),
-                            borderRadius: BorderRadius.circular(28),
+                            borderRadius: BorderRadius.circular(
+                                RetroPixelThemeExtension.radiusOr(context, 28)),
                           ),
                           contentPadding: const EdgeInsets.symmetric(
                               vertical: 14, horizontal: 20),
@@ -516,9 +544,11 @@ class _SearchScreenState extends State<SearchScreen>
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
                   child: Container(
-                    decoration: BoxDecoration(
+                    decoration: RetroPixelThemeExtension.adaptiveDecoration(
+                      context,
+                      fallbackRadius: 28,
                       color: colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(28),
+                      fallbackBorderColor: null,
                     ),
                     padding: const EdgeInsets.all(4),
                     child: TabBar(
@@ -531,7 +561,8 @@ class _SearchScreenState extends State<SearchScreen>
                       dividerColor: Colors.transparent,
                       indicatorSize: TabBarIndicatorSize.tab,
                       indicator: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(
+                            RetroPixelThemeExtension.radiusOr(context, 24)),
                         color: colorScheme.primaryContainer,
                       ),
                       tabs: const [

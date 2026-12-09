@@ -1,6 +1,8 @@
 import 'package:Mirarr/functions/get_base_url.dart';
 import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/moviesPage/functions/check_availability.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:Mirarr/moviesPage/models/movie.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -49,21 +51,32 @@ class _MovieSearchResultState extends State<MovieSearchResult> {
     final colorScheme = theme.colorScheme;
     final region = _region ??
         Provider.of<RegionProvider>(context, listen: false).currentRegion;
+    final retroExt = RetroPixelThemeExtension.maybeOf(context);
+    final bool isRetro = retroExt?.isRetroPixel ?? false;
+    final double cardRadius = isRetro ? retroExt!.pixelRadius : 24.0;
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(cardRadius),
         color: colorScheme.surfaceContainerHigh,
+        border: isRetro
+            ? Border.all(
+                color: retroExt!.borderColor,
+                width: retroExt.borderWidth,
+              )
+            : null,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: isRetro
+                ? retroExt!.shadowColor
+                : Colors.black.withValues(alpha: 0.15),
+            blurRadius: isRetro ? 0 : 12,
+            offset: isRetro ? const Offset(3, 3) : const Offset(0, 4),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(cardRadius),
         child: Stack(
           children: [
             if (widget.movie.backdropPath != null &&
@@ -112,16 +125,25 @@ class _MovieSearchResultState extends State<MovieSearchResult> {
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: colorScheme.surface.withValues(alpha: 0.85),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(isRetro ? 2 : 14),
                   border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.2),
+                    color: isRetro
+                        ? retroExt!.highlightBorderColor
+                        : colorScheme.outlineVariant.withValues(alpha: 0.2),
+                    width: isRetro ? 1.5 : 1.0,
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.star_rounded,
-                        color: Colors.amber, size: 14),
+                    if (isRetro)
+                      const RetroPixelSprite(
+                        assetPath: RetroPixelAssets.star,
+                        size: 14,
+                      )
+                    else
+                      const Icon(Icons.star_rounded,
+                          color: Colors.amber, size: 14),
                     const SizedBox(width: 3),
                     Text(
                       widget.movie.score != null

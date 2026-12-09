@@ -3,8 +3,10 @@ import 'package:Mirarr/functions/themeprovider_class.dart';
 import 'package:Mirarr/functions/cloudflare_provider.dart';
 import 'package:Mirarr/services/cloudflare_sync_service.dart';
 import 'package:Mirarr/functions/platform_helper.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/custom_divider.dart';
 import 'package:Mirarr/widgets/m3_expressive_spinner.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -47,6 +49,8 @@ class _SettingsPageState extends State<SettingsPage> {
           Provider.of<CloudflareProvider>(context, listen: false);
       _workerUrlController.text = cloudflareProvider.workerUrl ?? '';
       _workerPasswordController.text = cloudflareProvider.password ?? '';
+      Provider.of<ThemeProvider>(context, listen: false)
+          .ensureRetroPixelFontLoaded();
       _loadSyncStatus();
     });
   }
@@ -291,16 +295,32 @@ class _SettingsPageState extends State<SettingsPage> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: colorScheme.onSurface),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Settings',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
+          icon: RetroAdaptiveIcon(
+            icon: Icons.arrow_back_rounded,
+            pixelAsset: RetroPixelAssets.arrowLeft,
             color: colorScheme.onSurface,
           ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (RetroPixelThemeExtension.isActive(context)) ...[
+              const RetroPixelSprite(
+                assetPath: RetroPixelAssets.gear,
+                size: 24,
+              ),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              'Settings',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ],
         ),
       ),
       body: SingleChildScrollView(
@@ -584,7 +604,11 @@ class _SettingsPageState extends State<SettingsPage> {
                                         height: 16,
                                         child: M3ExpressiveSpinner(size: 16),
                                       )
-                                    : const Icon(Icons.sync_rounded, size: 18),
+                                    : const RetroAdaptiveIcon(
+                                        icon: Icons.sync_rounded,
+                                        pixelAsset: RetroPixelAssets.sync,
+                                        size: 18,
+                                      ),
                                 label: Text(
                                   cloudflareProvider.isSyncing
                                       ? 'Syncing...'
@@ -594,7 +618,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                   backgroundColor: colorScheme.primary,
                                   foregroundColor: colorScheme.onPrimary,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
+                                    borderRadius: BorderRadius.circular(
+                                        RetroPixelThemeExtension.radiusOr(
+                                            context, 24)),
                                   ),
                                 ),
                               ),
@@ -602,13 +628,19 @@ class _SettingsPageState extends State<SettingsPage> {
                                 onPressed: cloudflareProvider.isSyncing
                                     ? null
                                     : _forceUploadWatchHistory,
-                                icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+                                icon: const RetroAdaptiveIcon(
+                                  icon: Icons.cloud_upload_rounded,
+                                  pixelAsset: RetroPixelAssets.floppy,
+                                  size: 18,
+                                ),
                                 label: const Text('Force Upload'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: colorScheme.onSurface,
                                   side: BorderSide(color: colorScheme.outlineVariant),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
+                                    borderRadius: BorderRadius.circular(
+                                        RetroPixelThemeExtension.radiusOr(
+                                            context, 24)),
                                   ),
                                 ),
                               ),
@@ -616,13 +648,19 @@ class _SettingsPageState extends State<SettingsPage> {
                                 onPressed: cloudflareProvider.isSyncing
                                     ? null
                                     : _forceDownloadWatchHistory,
-                                icon: const Icon(Icons.cloud_download_rounded, size: 18),
+                                icon: const RetroAdaptiveIcon(
+                                  icon: Icons.cloud_download_rounded,
+                                  pixelAsset: RetroPixelAssets.download,
+                                  size: 18,
+                                ),
                                 label: const Text('Force Download'),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: colorScheme.onSurface,
                                   side: BorderSide(color: colorScheme.outlineVariant),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
+                                    borderRadius: BorderRadius.circular(
+                                        RetroPixelThemeExtension.radiusOr(
+                                            context, 24)),
                                   ),
                                 ),
                               ),
@@ -638,13 +676,20 @@ class _SettingsPageState extends State<SettingsPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                        RetroPixelThemeExtension.radiusOr(context, 20))),
                 tileColor: colorScheme.surfaceContainerHigh,
                 title: Text('Cloudflare Setup Guide', style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold)),
                 onTap: () {
                   launchUrl(Uri.parse('https://github.com/parsamrrelax/mirarr/blob/main/CLOUDFLARE_SETUP.md'));
                 },
-                trailing: Icon(Icons.arrow_forward_ios_rounded, color: colorScheme.primary, size: 18),
+                trailing: RetroAdaptiveIcon(
+                  icon: Icons.arrow_forward_ios_rounded,
+                  pixelAsset: RetroPixelAssets.arrowRight,
+                  color: colorScheme.primary,
+                  size: 18,
+                ),
               ),
             ),
 
@@ -663,10 +708,11 @@ class _SettingsPageState extends State<SettingsPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: RetroPixelThemeExtension.adaptiveDecoration(
+                  context,
+                  fallbackRadius: 24,
                   color: colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.2)),
+                  fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.2),
                 ),
                 padding: const EdgeInsets.all(20.0),
                 child: Column(
@@ -674,7 +720,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.import_contacts_rounded, color: colorScheme.primary, size: 28),
+                        RetroAdaptiveIcon(
+                          icon: Icons.import_contacts_rounded,
+                          pixelAsset: RetroPixelAssets.book,
+                          color: colorScheme.primary,
+                          size: 28,
+                        ),
                         const SizedBox(width: 12),
                         Text(
                           'Import from Letterboxd',
@@ -700,25 +751,37 @@ class _SettingsPageState extends State<SettingsPage> {
                       children: [
                         OutlinedButton.icon(
                           onPressed: _openLetterboxdSettings,
-                          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                          icon: const RetroAdaptiveIcon(
+                            icon: Icons.open_in_new_rounded,
+                            pixelAsset: RetroPixelAssets.globe,
+                            size: 18,
+                          ),
                           label: const Text('Open Letterboxd'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colorScheme.onSurface,
                             side: BorderSide(color: colorScheme.outlineVariant),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.circular(
+                                  RetroPixelThemeExtension.radiusOr(
+                                      context, 24)),
                             ),
                           ),
                         ),
                         FilledButton.icon(
                           onPressed: _importLetterboxdCsv,
-                          icon: const Icon(Icons.file_upload_rounded, size: 18),
+                          icon: const RetroAdaptiveIcon(
+                            icon: Icons.file_upload_rounded,
+                            pixelAsset: RetroPixelAssets.folder,
+                            size: 18,
+                          ),
                           label: const Text('Select watched.csv'),
                           style: FilledButton.styleFrom(
                             backgroundColor: colorScheme.primary,
                             foregroundColor: colorScheme.onPrimary,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.circular(
+                                  RetroPixelThemeExtension.radiusOr(
+                                      context, 24)),
                             ),
                           ),
                         ),
@@ -1048,10 +1111,21 @@ class _SettingsPageState extends State<SettingsPage> {
             // Theme Selection Section
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-              child: Text(
-                'Select Theme',
-                style: TextStyle(
-                    color: Theme.of(context).primaryColor, fontSize: 20),
+              child: Row(
+                children: [
+                  if (RetroPixelThemeExtension.isActive(context)) ...[
+                    const RetroPixelSprite(
+                      assetPath: RetroPixelAssets.palette,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    'Select Theme',
+                    style: TextStyle(
+                        color: Theme.of(context).primaryColor, fontSize: 20),
+                  ),
+                ],
               ),
             ),
             const CustomDivider(),
@@ -1151,6 +1225,73 @@ class _SettingsPageState extends State<SettingsPage> {
                   onTap: () {
                     Provider.of<ThemeProvider>(context, listen: false)
                         .setTheme(AppThemes.nothingFontTheme);
+                  },
+                ),
+                Consumer<ThemeProvider>(
+                  builder: (context, themeProvider, _) {
+                    final isSelected = themeProvider.isRetroPixelTheme;
+                    return Container(
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 4),
+                      decoration: isSelected
+                          ? RetroPixelThemeExtension.panelDecoration(
+                              context,
+                              selected: true,
+                            )
+                          : BoxDecoration(
+                              color: colorScheme.surfaceContainerLow
+                                  .withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(
+                                RetroPixelThemeExtension.radiusOr(context, 10),
+                              ),
+                              border: Border.all(
+                                color: colorScheme.outlineVariant
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        borderRadius: BorderRadius.circular(
+                          RetroPixelThemeExtension.radiusOr(context, 10),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          leading: const RetroPixelSprite(
+                            assetPath: RetroPixelAssets.arcade,
+                            size: 28,
+                          ),
+                          title: const Text(
+                            'Retro Pixel',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontFamily: 'PixelifySans',
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '16-bit pixel sprites & CRT palette',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.65),
+                              fontSize: 12,
+                            ),
+                          ),
+                          trailing: isSelected
+                              ? const RetroPixelSprite(
+                                  assetPath: RetroPixelAssets.star,
+                                  size: 20,
+                                )
+                              : const RetroPixelSprite(
+                                  assetPath: RetroPixelAssets.vhs,
+                                  size: 20,
+                                  opacity: 0.85,
+                                ),
+                          onTap: () {
+                            themeProvider.setTheme(AppThemes.retroPixelTheme);
+                          },
+                        ),
+                      ),
+                    );
                   },
                 ),
                 if (AppPlatform.isAndroid)

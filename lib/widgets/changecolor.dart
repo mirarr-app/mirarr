@@ -1,4 +1,6 @@
 import 'package:Mirarr/functions/themeprovider_class.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,6 +23,12 @@ class SettingsPage extends StatelessWidget {
       {'name': 'Brown Theme', 'color': const Color(0xFF795548), 'theme': AppThemes.brownTheme},
       {'name': 'Mono Theme', 'color': const Color(0xFF607D8B), 'theme': AppThemes.monoFontTheme},
       {'name': 'Nothing Theme', 'color': const Color(0xFFD32F2F), 'theme': AppThemes.nothingFontTheme},
+      {
+        'name': 'Retro Pixel',
+        'color': const Color(0xFFFFC83D),
+        'theme': AppThemes.retroPixelTheme,
+        'sprite': RetroPixelAssets.arcade,
+      },
     ];
 
     return Scaffold(
@@ -56,6 +64,9 @@ class SettingsPage extends StatelessWidget {
             final targetTheme = item['theme'] as ThemeData;
             final isSelected = themeProvider.currentTheme == targetTheme;
             final itemColor = item['color'] as Color;
+            final itemSprite = item['sprite'] as String?;
+            final isRetroMode = RetroPixelThemeExtension.isActive(context);
+            final cardRadius = isRetroMode ? 2.0 : 20.0;
 
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
@@ -63,7 +74,7 @@ class SettingsPage extends StatelessWidget {
                 color: isSelected
                     ? colorScheme.primaryContainer.withValues(alpha: 0.5)
                     : colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(cardRadius),
                 border: Border.all(
                   color: isSelected
                       ? colorScheme.primary
@@ -71,36 +82,46 @@ class SettingsPage extends StatelessWidget {
                   width: isSelected ? 2 : 1,
                 ),
               ),
-              child: ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                leading: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: itemColor,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: itemColor.withValues(alpha: 0.4),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+              child: Material(
+                type: MaterialType.transparency,
+                borderRadius: BorderRadius.circular(cardRadius),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(cardRadius),
                   ),
-                ),
-                title: Text(
-                  item['name'] as String,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                  leading: itemSprite != null
+                      ? RetroPixelSprite(assetPath: itemSprite, size: 26)
+                      : Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: itemColor,
+                            shape: isRetroMode ? BoxShape.rectangle : BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: itemColor.withValues(alpha: 0.4),
+                                blurRadius: isRetroMode ? 0 : 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                        ),
+                  title: Text(
+                    item['name'] as String,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontFamily: itemSprite != null ? 'PixelifySans' : null,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                    ),
                   ),
+                  trailing: isSelected
+                      ? Icon(Icons.check_circle_rounded, color: colorScheme.primary)
+                      : null,
+                  onTap: () {
+                    themeProvider.setTheme(targetTheme);
+                  },
                 ),
-                trailing: isSelected
-                    ? Icon(Icons.check_circle_rounded, color: colorScheme.primary)
-                    : null,
-                onTap: () {
-                  themeProvider.setTheme(targetTheme);
-                },
               ),
             );
           }).toList(),

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:Mirarr/functions/show_error_dialog.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:Mirarr/widgets/settings_screen.dart';
 import 'package:Mirarr/widgets/expressive_page_route.dart';
 import 'package:flutter/material.dart';
@@ -139,7 +141,11 @@ class _LoginPageState extends State<LoginPage> {
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.settings_outlined, color: colorScheme.onSurface),
+            icon: RetroAdaptiveIcon(
+              icon: Icons.settings_outlined,
+              pixelAsset: RetroPixelAssets.gear,
+              color: colorScheme.onSurface,
+            ),
             onPressed: () {
               Navigator.push(
                 context,
@@ -163,27 +169,37 @@ class _LoginPageState extends State<LoginPage> {
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.2),
-                ),
-              ),
+              decoration: RetroPixelThemeExtension.isActive(context)
+                  ? RetroPixelThemeExtension.panelDecoration(context)
+                  : BoxDecoration(
+                      color: colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: colorScheme.outlineVariant.withValues(alpha: 0.2),
+                      ),
+                    ),
               child: Column(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
+                  if (RetroPixelThemeExtension.isActive(context))
+                    const RetroPixelIconFrame(
+                      assetPath: RetroPixelAssets.popcorn,
+                      spriteSize: 36,
+                      padding: 14,
+                      selected: true,
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primaryContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.movie_filter_rounded,
+                        size: 40,
+                        color: colorScheme.onPrimaryContainer,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.movie_filter_rounded,
-                      size: 40,
-                      color: colorScheme.onPrimaryContainer,
-                    ),
-                  ),
                   const SizedBox(height: 16),
                   Text(
                     'TMDB Authentication',

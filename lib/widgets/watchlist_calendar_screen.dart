@@ -13,7 +13,9 @@ import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/seriesPage/models/serie.dart';
 import 'package:Mirarr/seriesPage/serieDetailPage.dart';
 import 'package:Mirarr/widgets/bottom_bar.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/m3_expressive_spinner.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:Mirarr/widgets/tv_focus_wrapper.dart';
 import 'package:Mirarr/widgets/expressive_page_route.dart';
 
@@ -306,13 +308,19 @@ class _WatchlistCalendarScreenState extends State<WatchlistCalendarScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: badgeBgColor,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(
+                          RetroPixelThemeExtension.radiusOr(context, 12)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (isDateToday) ...[
-                          Icon(Icons.today_rounded, size: 13, color: badgeFgColor),
+                          RetroAdaptiveIcon(
+                            icon: Icons.today_rounded,
+                            pixelAsset: RetroPixelAssets.clock,
+                            size: 13,
+                            color: badgeFgColor,
+                          ),
                           const SizedBox(width: 4),
                         ],
                         Text(
@@ -346,65 +354,86 @@ class _WatchlistCalendarScreenState extends State<WatchlistCalendarScreen> {
         ? ' - "${serie.nextEpisodeName}"'
         : '';
 
+    final bool isRetro = RetroPixelThemeExtension.isActive(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
+      decoration: RetroPixelThemeExtension.adaptiveDecoration(
+        context,
+        fallbackRadius: 20,
         color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.2),
-        ),
+        fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.2),
+        includeShadow: true,
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: serie.posterPath.isNotEmpty
-              ? CachedNetworkImage(
-                  imageUrl: '${getImageBaseUrl(region)}/t/p/w185${serie.posterPath}',
-                  width: 48,
-                  height: 72,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => Container(color: colorScheme.surfaceContainerHigh),
-                  errorWidget: (context, url, error) => Container(
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(isRetro ? 2 : 20),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+          leading: ClipRRect(
+            borderRadius: BorderRadius.circular(isRetro ? 2 : 14),
+            child: serie.posterPath.isNotEmpty
+                ? CachedNetworkImage(
+                    imageUrl: '${getImageBaseUrl(region)}/t/p/w185${serie.posterPath}',
+                    width: 48,
+                    height: 72,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(color: colorScheme.surfaceContainerHigh),
+                    errorWidget: (context, url, error) => Container(
+                      color: colorScheme.surfaceContainerHigh,
+                      child: RetroAdaptiveIcon(
+                        icon: Icons.tv_rounded,
+                        pixelAsset: RetroPixelAssets.tv,
+                        color: colorScheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                    ),
+                  )
+                : Container(
                     color: colorScheme.surfaceContainerHigh,
-                    child: Icon(Icons.tv_rounded, color: colorScheme.onSurfaceVariant, size: 20),
+                    width: 48,
+                    height: 72,
+                    child: RetroAdaptiveIcon(
+                      icon: Icons.tv_rounded,
+                      pixelAsset: RetroPixelAssets.tv,
+                      color: colorScheme.onSurfaceVariant,
+                      size: 20,
+                    ),
                   ),
-                )
-              : Container(
-                  color: colorScheme.surfaceContainerHigh,
-                  width: 48,
-                  height: 72,
-                  child: Icon(Icons.tv_rounded, color: colorScheme.onSurfaceVariant, size: 20),
-                ),
-        ),
-        title: Text(
-          serie.name,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: colorScheme.onSurface,
-            fontWeight: FontWeight.bold,
           ),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4.0),
-          child: Text(
-            '$displayEpisodeCode$episodeName',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
+          title: Text(
+            serie.name,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: colorScheme.onSurface,
+              fontWeight: FontWeight.bold,
             ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
           ),
-        ),
-        trailing: Icon(Icons.arrow_forward_rounded, color: colorScheme.onSurfaceVariant, size: 18),
-        onTap: () {
-          Navigator.push(
-            context,
-            ExpressivePageRoute(
-              page: SerieDetailPage(serieName: serie.name, serieId: serie.id),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4.0),
+            child: Text(
+              '$displayEpisodeCode$episodeName',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-          );
-        },
+          ),
+          trailing: RetroAdaptiveIcon(
+            icon: Icons.arrow_forward_rounded,
+            pixelAsset: RetroPixelAssets.arrowRight,
+            color: colorScheme.onSurfaceVariant,
+            size: 18,
+          ),
+          onTap: () {
+            Navigator.push(
+              context,
+              ExpressivePageRoute(
+                page: SerieDetailPage(serieName: serie.name, serieId: serie.id),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -459,7 +488,11 @@ class _WatchlistCalendarScreenState extends State<WatchlistCalendarScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: colorScheme.onSurface),
+          icon: RetroAdaptiveIcon(
+            icon: Icons.arrow_back_rounded,
+            pixelAsset: RetroPixelAssets.arrowLeft,
+            color: colorScheme.onSurface,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(

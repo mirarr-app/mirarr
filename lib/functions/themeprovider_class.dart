@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io' as io;
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeProvider extends ChangeNotifier {
@@ -22,11 +24,44 @@ class ThemeProvider extends ChangeNotifier {
   bool _isDynamicTheme = false;
   bool get isDynamicTheme => _isDynamicTheme;
 
+  bool get isRetroPixelTheme => _currentTheme == AppThemes.retroPixelTheme;
+
+  static final Set<String> _loadedSecondaryFonts = <String>{};
+
   ThemeProvider(this._currentTheme) {
     loadTheme();
   }
 
   ThemeData get currentTheme => _currentTheme;
+
+  Future<void> ensureRetroPixelFontLoaded() => _loadSecondaryFont(
+        'PixelifySans',
+        'assets/fonts/PixelifySans-VariableFont_wght.ttf',
+      );
+
+  Future<void> _ensureFontLoadedForTheme(ThemeData theme) async {
+    if (theme == AppThemes.retroPixelTheme) {
+      await ensureRetroPixelFontLoaded();
+    } else if (theme == AppThemes.monoFontTheme || theme == _omarchyTheme) {
+      await _loadSecondaryFont(
+        'RobotoMono',
+        'assets/fonts/RobotoMono-VariableFont_wght.ttf',
+      );
+    } else if (theme == AppThemes.nothingFontTheme) {
+      await _loadSecondaryFont('Nothing', 'assets/fonts/nothing.ttf');
+    }
+  }
+
+  Future<void> _loadSecondaryFont(String family, String assetPath) async {
+    if (_loadedSecondaryFonts.contains(family)) return;
+    _loadedSecondaryFonts.add(family);
+    try {
+      final loader = FontLoader(family)..addFont(rootBundle.load(assetPath));
+      await loader.load();
+    } catch (_) {
+      // Safe fallback in minimal widget test environments.
+    }
+  }
 
   void updateSystemDynamicColorScheme(ColorScheme? darkDynamic) {
     if (darkDynamic == null || darkDynamic == _systemDynamicColorScheme) return;
@@ -36,9 +71,10 @@ class ThemeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setTheme(ThemeData theme) async {
+  Future<void> setTheme(ThemeData theme) async {
     _isDynamicTheme = false;
     _currentTheme = theme;
+    unawaited(_ensureFontLoadedForTheme(theme));
     notifyListeners();
     await _saveTheme();
   }
@@ -272,9 +308,13 @@ class ThemeProvider extends ChangeNotifier {
           case 'nothing':
             _currentTheme = AppThemes.nothingFontTheme;
             break;
+          case 'retro_pixel':
+            _currentTheme = AppThemes.retroPixelTheme;
+            break;
           // Add more cases for additional themes
         }
       }
+      unawaited(_ensureFontLoadedForTheme(_currentTheme));
       notifyListeners();
     }
   }
@@ -299,6 +339,8 @@ class ThemeProvider extends ChangeNotifier {
       themeName = 'mono';
     } else if (_currentTheme == AppThemes.nothingFontTheme) {
       themeName = 'nothing';
+    } else if (_currentTheme == AppThemes.retroPixelTheme) {
+      themeName = 'retro_pixel';
     } else if (_currentTheme == _omarchyTheme) {
       themeName = 'omarchy';
     }
@@ -660,5 +702,243 @@ class AppThemes {
     seedColor: const Color(0xFFD32F2F),
     fontFamily: 'Nothing',
   );
+
+  static ThemeData _buildRetroPixelTheme() {
+    const ext = RetroPixelThemeExtension.retro;
+    const bg = Color(0xFF100E1A);
+    const surfaceLow = Color(0xFF171426);
+    const surface = Color(0xFF1F1B33);
+    const surfaceHigh = Color(0xFF2B2545);
+    const surfaceHighest = Color(0xFF383059);
+    const primary = Color(0xFFFFC83D);
+    const onPrimary = Color(0xFF1A1200);
+    const primaryContainer = Color(0xFF473600);
+    const onPrimaryContainer = Color(0xFFFFE599);
+    const secondary = Color(0xFF3CF2E6);
+    const onSecondary = Color(0xFF00201E);
+    const secondaryContainer = Color(0xFF0A3D3B);
+    const onSecondaryContainer = Color(0xFFA6FFF8);
+    const tertiary = Color(0xFFFF5C8A);
+    const onTertiary = Color(0xFF2A0010);
+    const onSurface = Color(0xFFF3EFEA);
+    const onSurfaceVariant = Color(0xFFB4ACD6);
+    const outline = Color(0xFF6B5FA6);
+    const outlineVariant = Color(0xFF4A4078);
+
+    const colorScheme = ColorScheme(
+      brightness: Brightness.dark,
+      primary: primary,
+      onPrimary: onPrimary,
+      primaryContainer: primaryContainer,
+      onPrimaryContainer: onPrimaryContainer,
+      secondary: secondary,
+      onSecondary: onSecondary,
+      secondaryContainer: secondaryContainer,
+      onSecondaryContainer: onSecondaryContainer,
+      tertiary: tertiary,
+      onTertiary: onTertiary,
+      error: Color(0xFFFF4D4D),
+      onError: Color(0xFF2B0000),
+      surface: bg,
+      onSurface: onSurface,
+      onSurfaceVariant: onSurfaceVariant,
+      surfaceContainerLowest: Color(0xFF0A0812),
+      surfaceContainerLow: surfaceLow,
+      surfaceContainer: surface,
+      surfaceContainerHigh: surfaceHigh,
+      surfaceContainerHighest: surfaceHighest,
+      outline: outline,
+      outlineVariant: outlineVariant,
+      inverseSurface: onSurface,
+      onInverseSurface: bg,
+      surfaceTint: primary,
+    );
+
+    const fontFamily = 'PixelifySans';
+    final TextTheme baseTextTheme = ThemeData.dark().textTheme;
+    final TextTheme pixelTextTheme = baseTextTheme.apply(
+      fontFamily: fontFamily,
+      bodyColor: onSurface,
+      displayColor: onSurface,
+    );
+
+    final pixelShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(ext.pixelRadius),
+    );
+    final pixelBorderSide = BorderSide(
+      color: ext.borderColor,
+      width: ext.borderWidth,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: colorScheme,
+      primaryColor: primary,
+      scaffoldBackgroundColor: bg,
+      textTheme: pixelTextTheme,
+      fontFamily: fontFamily,
+      splashFactory: NoSplash.splashFactory,
+      dividerTheme: const DividerThemeData(
+        color: outline,
+        thickness: 2,
+      ),
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: Map<TargetPlatform, PageTransitionsBuilder>.fromIterable(
+          TargetPlatform.values,
+          value: (_) => const FadeUpwardsPageTransitionsBuilder(),
+        ),
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ext.pixelRadius),
+          side: pixelBorderSide,
+        ),
+        clipBehavior: Clip.antiAlias,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: surfaceHigh,
+        modalBackgroundColor: surfaceHigh,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.zero,
+          side: BorderSide(color: primary, width: 2),
+        ),
+        dragHandleColor: primary,
+        dragHandleSize: Size(36, 4),
+        showDragHandle: true,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surfaceHigh,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ext.pixelRadius),
+          side: const BorderSide(color: primary, width: 2),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: surfaceLow,
+        selectedColor: primaryContainer,
+        secondarySelectedColor: primary,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        labelStyle: pixelTextTheme.bodyMedium?.copyWith(
+          color: onSurface,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+        secondaryLabelStyle: pixelTextTheme.bodyMedium?.copyWith(
+          color: onPrimary,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+        brightness: Brightness.dark,
+        shape: pixelShape,
+        side: BorderSide(color: ext.borderColor, width: 1.5),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surfaceLow,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(ext.pixelRadius),
+          borderSide: pixelBorderSide,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(ext.pixelRadius),
+          borderSide: pixelBorderSide,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(ext.pixelRadius),
+          borderSide: const BorderSide(color: primary, width: 2),
+        ),
+        hintStyle: pixelTextTheme.bodyMedium?.copyWith(
+          color: onSurfaceVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(ext.pixelRadius),
+            side: const BorderSide(color: primary, width: 2),
+          ),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(ext.pixelRadius),
+            side: pixelBorderSide,
+          ),
+          elevation: 0,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: pixelShape,
+          side: pixelBorderSide,
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primaryContainer,
+        foregroundColor: onPrimaryContainer,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ext.pixelRadius),
+          side: const BorderSide(color: primary, width: 2),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: surfaceHighest,
+        contentTextStyle: pixelTextTheme.bodyMedium?.copyWith(
+          color: onSurface,
+          fontWeight: FontWeight.w600,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ext.pixelRadius),
+          side: const BorderSide(color: primary, width: 2),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 70,
+        backgroundColor: Colors.transparent,
+        indicatorColor: primaryContainer,
+        indicatorShape: pixelShape,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return pixelTextTheme.labelMedium?.copyWith(
+              color: primary,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.6,
+            );
+          }
+          return pixelTextTheme.labelMedium?.copyWith(
+            color: onSurfaceVariant,
+            letterSpacing: 0.4,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: onPrimaryContainer);
+          }
+          return const IconThemeData(color: onSurfaceVariant);
+        }),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: primary,
+        linearTrackColor: surfaceHigh,
+        circularTrackColor: surfaceHigh,
+        refreshBackgroundColor: surfaceHigh,
+        borderRadius: BorderRadius.zero,
+      ),
+      extensions: const <ThemeExtension<dynamic>>[
+        ext,
+      ],
+    );
+  }
+
+  static final ThemeData retroPixelTheme = _buildRetroPixelTheme();
 }
 

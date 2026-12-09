@@ -14,6 +14,8 @@ import 'package:Mirarr/seriesPage/checkers/custom_tmdb_ids_effects_series.dart';
 import 'package:Mirarr/seriesPage/function/get_imdb_rating_series.dart';
 import 'package:Mirarr/seriesPage/function/series_tmdb_actions.dart';
 import 'package:Mirarr/moviesPage/UI/movie_action_buttons.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
+import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -486,8 +488,9 @@ class _ShowWatchToggleState extends State<ShowWatchToggle> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            _isWatched! ? Icons.check_circle_rounded : Icons.visibility_outlined,
+          RetroAdaptiveIcon(
+            icon: _isWatched! ? Icons.check_circle_rounded : Icons.visibility_outlined,
+            pixelAsset: _isWatched! ? RetroPixelAssets.check : RetroPixelAssets.eye,
             color: _isWatched! ? Colors.greenAccent : Colors.white,
             size: 18,
           ),
