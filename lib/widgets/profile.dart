@@ -21,7 +21,9 @@ import 'package:Mirarr/moviesPage/UI/customMovieWidget.dart';
 import 'package:Mirarr/seriesPage/UI/customSeriesWidget.dart';
 import 'package:Mirarr/seriesPage/models/serie.dart';
 import 'package:Mirarr/services/api_client.dart';
+import 'package:Mirarr/services/session_store.dart';
 import 'package:Mirarr/moviesPage/models/movie.dart';
+import 'package:Mirarr/widgets/async_error_retry.dart';
 import 'package:provider/provider.dart';
 import 'package:Mirarr/moviesPage/movieDetailPage.dart';
 import 'package:Mirarr/seriesPage/serieDetailPage.dart';
@@ -32,20 +34,19 @@ import 'package:Mirarr/widgets/tv_focus_wrapper.dart';
 
 class ProfilePage extends StatefulWidget {
   final bool fetchOnInit;
+  final ApiClient? client;
+  final Box? sessionBox;
 
-  const ProfilePage({Key? key, this.fetchOnInit = true}) : super(key: key);
+  const ProfilePage({
+    Key? key,
+    this.fetchOnInit = true,
+    this.client,
+    this.sessionBox,
+  }) : super(key: key);
 
   @override
   _ProfilePageState createState() => _ProfilePageState();
 }
-
-List<Serie> tvWatchList = [];
-List<Movie> moviesWatchList = [];
-List<Serie> tvFavorites = [];
-List<Movie> movieFavorites = [];
-List<Serie> tvRated = [];
-List<Movie> movieRated = [];
-List<Serie> recentEpisodes = [];
 
 final ValueNotifier<int> profileRefreshNotifier = ValueNotifier<int>(0);
 
@@ -53,16 +54,29 @@ final ValueNotifier<int> profileRefreshNotifier = ValueNotifier<int>(0);
 final Map<int, Map<String, dynamic>> _serieAirCache = {};
 
 class _ProfilePageState extends State<ProfilePage> {
-  final apiKey = dotenv.env['TMDB_API_KEY'];
+  String? get _apiKey => dotenv.env['TMDB_API_KEY'];
+  ApiClient get _client => widget.client ?? apiClient;
+
+  List<Serie> tvWatchList = [];
+  List<Movie> moviesWatchList = [];
+  List<Serie> tvFavorites = [];
+  List<Movie> movieFavorites = [];
+  List<Serie> tvRated = [];
+  List<Movie> movieRated = [];
+  List<Serie> recentEpisodes = [];
+
   int _lastIndex = -1;
-  late final NavigationProvider _nav;
+  NavigationProvider? _nav;
   DateTime? _lastSuccessfulFetch;
+  bool _isLoading = false;
+  String? _loadError;
   static const _profileStaleDuration = Duration(seconds: 60);
   static const _detailConcurrency = 8;
   static const _pageConcurrency = 4;
 
   Map<String, dynamic>? _accountDetails;
 
+  int _profileFetchId = 0;
   int _movieWatchListFetchId = 0;
   int _tvWatchListFetchId = 0;
   int _movieFavoritesFetchId = 0;
@@ -90,16 +104,42 @@ class _ProfilePageState extends State<ProfilePage> {
     checkInternetAndFetchData();
   }
 
-  void _logout(BuildContext context) async {
-    final box = Hive.box('sessionBox');
-    await box.delete('sessionData');
+  Future<void> _logout(BuildContext context) async {
+    _profileFetchId++;
+    _movieWatchListFetchId++;
+    _tvWatchListFetchId++;
+    _movieFavoritesFetchId++;
+    _tvFavoritesFetchId++;
+    _movieRatedFetchId++;
+    _tvRatedFetchId++;
+    _serieAirCache.clear();
+    if (mounted) {
+      setState(() {
+        _accountDetails = null;
+        _lastSuccessfulFetch = null;
+        _isLoading = false;
+        _loadError = null;
+        tvWatchList = [];
+        moviesWatchList = [];
+        tvFavorites = [];
+        movieFavorites = [];
+        tvRated = [];
+        movieRated = [];
+        recentEpisodes = [];
+      });
+    }
+    await SessionStore.clearSession(widget.sessionBox);
   }
 
   @override
   void initState() {
     super.initState();
-    _nav = context.read<NavigationProvider>()..addListener(_onNavChanged);
-    _lastIndex = _nav.currentIndex;
+    try {
+      _nav = context.read<NavigationProvider>()..addListener(_onNavChanged);
+      _lastIndex = _nav!.currentIndex;
+    } catch (_) {
+      _nav = null;
+    }
     if (widget.fetchOnInit) {
       checkInternetAndFetchData();
     }
@@ -107,15 +147,17 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _onNavChanged() {
-    if (_nav.currentIndex == 4 && _lastIndex != 4) {
+    final nav = _nav;
+    if (nav == null) return;
+    if (nav.currentIndex == 4 && _lastIndex != 4) {
       checkInternetAndFetchData();
     }
-    _lastIndex = _nav.currentIndex;
+    _lastIndex = nav.currentIndex;
   }
 
   @override
   void dispose() {
-    _nav.removeListener(_onNavChanged);
+    _nav?.removeListener(_onNavChanged);
     profileRefreshNotifier.removeListener(_onProfileRefreshRequest);
     super.dispose();
   }
@@ -126,64 +168,76 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> fetchMovieWatchList(BuildContext context) async {
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
+  Movie _movieFromJson(dynamic result) => Movie(
+        title: result['title'],
+        releaseDate: result['release_date'],
+        posterPath: result['poster_path'] ?? '',
+        overView: result['overview'] ?? '',
+        id: result['id'] ?? '',
+        score: result['vote_average'] ?? '',
+      );
+
+  Serie _serieFromJson(dynamic result) => Serie(
+        name: result['name'],
+        posterPath: result['poster_path'] ?? '',
+        overView: result['overview'] ?? '',
+        id: result['id'],
+        score: result['vote_average'] ?? '',
+      );
+
+  Future<void> _fetchMovieCollection({
+    required String endpoint,
+    required int Function() nextFetchId,
+    required bool Function(int id) isCurrent,
+    required void Function(List<Movie> firstPage) onFirstPage,
+    required void Function(List<Movie> extra) onExtraPages,
+  }) async {
+    final session = SessionStore.getSession(widget.sessionBox);
+    if (session == null) return;
     final region =
         Provider.of<RegionProvider>(context, listen: false).currentRegion;
     final baseUrl = getBaseUrl(region);
+    final currentFetchId = nextFetchId();
 
-    final currentFetchId = ++_movieWatchListFetchId;
+    String urlForPage(int page) =>
+        '${baseUrl}account/${session.accountId}/$endpoint?api_key=$_apiKey&session_id=${session.sessionId}&page=$page';
 
-    final response = await apiClient.get(
-      Uri.parse(
-        '${baseUrl}account/$accountId/watchlist/movies?api_key=$apiKey&session_id=$sessionData&page=1',
-      ),
-    );
+    final response = await _client.get(Uri.parse(urlForPage(1)));
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load $endpoint (${response.statusCode})');
+    }
+    if (!isCurrent(currentFetchId) || !mounted) return;
 
-    if (response.statusCode == 200) {
-      if (currentFetchId != _movieWatchListFetchId) return;
-      final Map<String, dynamic> decoded = json.decode(response.body);
-      final List<Movie> movies = [];
-      final List<dynamic> results = decoded['results'] ?? [];
+    final Map<String, dynamic> decoded = json.decode(response.body);
+    final List<dynamic> results = decoded['results'] ?? [];
+    final movies = results.map(_movieFromJson).toList();
 
-      for (var result in results) {
-        final movie = Movie(
-            title: result['title'],
-            releaseDate: result['release_date'],
-            posterPath: result['poster_path'] ?? '',
-            overView: result['overview'] ?? '',
-            id: result['id'] ?? '',
-            score: result['vote_average'] ?? '');
-        movies.add(movie);
-      }
+    setState(() {
+      onFirstPage(movies);
+    });
 
+    final int totalPages = decoded['total_pages'] ?? 1;
+    if (totalPages > 1) {
+      final extra = await _fetchRemainingMoviePages(
+        totalPages: totalPages,
+        urlForPage: urlForPage,
+        isCurrent: () => isCurrent(currentFetchId),
+      );
+      if (extra.isEmpty || !isCurrent(currentFetchId) || !mounted) return;
       setState(() {
-        moviesWatchList = movies;
+        onExtraPages(extra);
       });
-
-      final int totalPages = decoded['total_pages'] ?? 1;
-      if (totalPages > 1) {
-        _fetchRemainingMovieWatchList(currentFetchId, totalPages, baseUrl, accountId, sessionData);
-      }
-    } else {
-      throw Exception('Failed to load popular movie data');
     }
   }
 
-  void _fetchRemainingMovieWatchList(int fetchId, int totalPages, String baseUrl, String accountId, String sessionData) async {
-    final extra = await _fetchRemainingMoviePages(
-      totalPages: totalPages,
-      urlForPage: (page) =>
-          '${baseUrl}account/$accountId/watchlist/movies?api_key=$apiKey&session_id=$sessionData&page=$page',
-      isCurrent: () => fetchId == _movieWatchListFetchId,
-    );
-    if (extra.isEmpty || fetchId != _movieWatchListFetchId || !mounted) return;
-    setState(() {
-      moviesWatchList.addAll(extra);
-    });
-  }
+  Future<void> fetchMovieWatchList(BuildContext context) =>
+      _fetchMovieCollection(
+        endpoint: 'watchlist/movies',
+        nextFetchId: () => ++_movieWatchListFetchId,
+        isCurrent: (id) => id == _movieWatchListFetchId,
+        onFirstPage: (movies) => moviesWatchList = movies,
+        onExtraPages: (extra) => moviesWatchList.addAll(extra),
+      );
 
   Future<List<Movie>> _fetchRemainingMoviePages({
     required int totalPages,
@@ -199,19 +253,11 @@ class _ProfilePageState extends State<ProfilePage> {
       final pages = List.generate(end - start + 1, (i) => start + i);
       final pageResults = await Future.wait(pages.map((page) async {
         try {
-          final response = await apiClient.get(Uri.parse(urlForPage(page)));
+          final response = await _client.get(Uri.parse(urlForPage(page)));
           if (response.statusCode != 200) return <Movie>[];
-          final results = json.decode(response.body)['results'] as List<dynamic>? ?? [];
-          return results
-              .map((result) => Movie(
-                    title: result['title'],
-                    releaseDate: result['release_date'],
-                    posterPath: result['poster_path'] ?? '',
-                    overView: result['overview'] ?? '',
-                    id: result['id'] ?? '',
-                    score: result['vote_average'] ?? '',
-                  ))
-              .toList();
+          final results =
+              json.decode(response.body)['results'] as List<dynamic>? ?? [];
+          return results.map(_movieFromJson).toList();
         } catch (_) {
           return <Movie>[];
         }
@@ -223,166 +269,95 @@ class _ProfilePageState extends State<ProfilePage> {
     return extra;
   }
 
-  Future<void> fetchFavoriteMovies(BuildContext context) async {
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
-    final region =
-        Provider.of<RegionProvider>(context, listen: false).currentRegion;
-    final baseUrl = getBaseUrl(region);
+  Future<void> fetchFavoriteMovies(BuildContext context) =>
+      _fetchMovieCollection(
+        endpoint: 'favorite/movies',
+        nextFetchId: () => ++_movieFavoritesFetchId,
+        isCurrent: (id) => id == _movieFavoritesFetchId,
+        onFirstPage: (movies) => movieFavorites = movies,
+        onExtraPages: (extra) => movieFavorites.addAll(extra),
+      );
 
-    final currentFetchId = ++_movieFavoritesFetchId;
-
-    final response = await apiClient.get(
-      Uri.parse(
-        '${baseUrl}account/$accountId/favorite/movies?api_key=$apiKey&session_id=$sessionData&page=1',
-      ),
-    );
-
-    if (response.statusCode == 200) {
-      if (currentFetchId != _movieFavoritesFetchId) return;
-      final Map<String, dynamic> decoded = json.decode(response.body);
-      final List<Movie> movies = [];
-      final List<dynamic> results = decoded['results'] ?? [];
-
-      for (var result in results) {
-        final movie = Movie(
-            title: result['title'],
-            releaseDate: result['release_date'],
-            posterPath: result['poster_path'] ?? '',
-            overView: result['overview'] ?? '',
-            id: result['id'] ?? '',
-            score: result['vote_average'] ?? '');
-        movies.add(movie);
-      }
-
-      setState(() {
-        movieFavorites = movies;
-      });
-
-      final int totalPages = decoded['total_pages'] ?? 1;
-      if (totalPages > 1) {
-        _fetchRemainingFavoriteMovies(currentFetchId, totalPages, baseUrl, accountId, sessionData);
-      }
-    } else {
-      throw Exception('Failed to load popular movie data');
-    }
-  }
-
-  void _fetchRemainingFavoriteMovies(int fetchId, int totalPages, String baseUrl, String accountId, String sessionData) async {
-    final extra = await _fetchRemainingMoviePages(
-      totalPages: totalPages,
-      urlForPage: (page) =>
-          '${baseUrl}account/$accountId/favorite/movies?api_key=$apiKey&session_id=$sessionData&page=$page',
-      isCurrent: () => fetchId == _movieFavoritesFetchId,
-    );
-    if (extra.isEmpty || fetchId != _movieFavoritesFetchId || !mounted) return;
-    setState(() {
-      movieFavorites.addAll(extra);
-    });
-  }
-
-  Future<void> fetchRatedMovies(BuildContext context) async {
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
-    final region =
-        Provider.of<RegionProvider>(context, listen: false).currentRegion;
-    final baseUrl = getBaseUrl(region);
-
-    final currentFetchId = ++_movieRatedFetchId;
-
-    final response = await apiClient.get(
-      Uri.parse(
-        '${baseUrl}account/$accountId/rated/movies?api_key=$apiKey&session_id=$sessionData&page=1',
-      ),
-    );
-
-    if (response.statusCode == 200) {
-      if (currentFetchId != _movieRatedFetchId) return;
-      final Map<String, dynamic> decoded = json.decode(response.body);
-      final List<Movie> movies = [];
-      final List<dynamic> results = decoded['results'] ?? [];
-
-      for (var result in results) {
-        final movie = Movie(
-            title: result['title'],
-            releaseDate: result['release_date'],
-            posterPath: result['poster_path'] ?? '',
-            overView: result['overview'] ?? '',
-            id: result['id'] ?? '',
-            score: result['vote_average'] ?? '');
-        movies.add(movie);
-      }
-
-      setState(() {
-        movieRated = movies;
-      });
-
-      final int totalPages = decoded['total_pages'] ?? 1;
-      if (totalPages > 1) {
-        _fetchRemainingRatedMovies(currentFetchId, totalPages, baseUrl, accountId, sessionData);
-      }
-    } else {
-      throw Exception('Failed to load popular movie data');
-    }
-  }
-
-  void _fetchRemainingRatedMovies(int fetchId, int totalPages, String baseUrl, String accountId, String sessionData) async {
-    final extra = await _fetchRemainingMoviePages(
-      totalPages: totalPages,
-      urlForPage: (page) =>
-          '${baseUrl}account/$accountId/rated/movies?api_key=$apiKey&session_id=$sessionData&page=$page',
-      isCurrent: () => fetchId == _movieRatedFetchId,
-    );
-    if (extra.isEmpty || fetchId != _movieRatedFetchId || !mounted) return;
-    setState(() {
-      movieRated.addAll(extra);
-    });
-  }
+  Future<void> fetchRatedMovies(BuildContext context) => _fetchMovieCollection(
+        endpoint: 'rated/movies',
+        nextFetchId: () => ++_movieRatedFetchId,
+        isCurrent: (id) => id == _movieRatedFetchId,
+        onFirstPage: (movies) => movieRated = movies,
+        onExtraPages: (extra) => movieRated.addAll(extra),
+      );
 
   Future<void> fetchAccountInfo() async {
     if (!mounted) return;
 
-    try {
-      final openbox = Hive.box('sessionBox');
-      final String? sessionData = openbox.get('sessionData');
-      if (sessionData == null) return;
-      final region = Provider.of<RegionProvider>(context, listen: false).currentRegion;
-      final baseUrl = getBaseUrl(region);
+    final sessionData = SessionStore.getSessionId(widget.sessionBox);
+    if (sessionData == null) return;
+    final region =
+        Provider.of<RegionProvider>(context, listen: false).currentRegion;
+    final baseUrl = getBaseUrl(region);
 
-      final response = await apiClient.get(
-        Uri.parse(
-          '${baseUrl}account?api_key=$apiKey&session_id=$sessionData',
-        ),
-      );
+    final response = await _client.get(
+      Uri.parse(
+        '${baseUrl}account?api_key=$_apiKey&session_id=$sessionData',
+      ),
+    );
 
-      if (response.statusCode == 200) {
-        if (!mounted) return;
-        setState(() {
-          _accountDetails = json.decode(response.body);
-        });
-      }
-    } catch (e) {
-      // Handle silently
+    if (response.statusCode == 200) {
+      if (!mounted) return;
+      setState(() {
+        _accountDetails = json.decode(response.body);
+      });
+    } else {
+      throw Exception('Failed to load account info (${response.statusCode})');
     }
   }
 
   Future<void> checkInternetAndFetchData({bool force = false}) async {
+    if (SessionStore.getSession(widget.sessionBox) == null) return;
     if (!force &&
         _lastSuccessfulFetch != null &&
         DateTime.now().difference(_lastSuccessfulFetch!) <
             _profileStaleDuration) {
       return;
     }
-    _lastSuccessfulFetch = DateTime.now();
-    fetchAccountInfo();
-    fetchMovieWatchList(context);
-    fetchTvWatchList(context);
-    fetchFavoriteMovies(context);
-    fetchRatedMovies(context);
-    fetchFavoriteSeries(context);
-    fetchRatedTv(context);
+
+    final fetchId = ++_profileFetchId;
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _loadError = null;
+      });
+    }
+
+    Object? firstError;
+    Future<void> runGuarded(Future<void> Function() task) async {
+      try {
+        await task();
+      } catch (e) {
+        firstError ??= e;
+      }
+    }
+
+    await Future.wait([
+      runGuarded(() => fetchAccountInfo()),
+      runGuarded(() => fetchMovieWatchList(context)),
+      runGuarded(() => fetchTvWatchList(context)),
+      runGuarded(() => fetchFavoriteMovies(context)),
+      runGuarded(() => fetchRatedMovies(context)),
+      runGuarded(() => fetchFavoriteSeries(context)),
+      runGuarded(() => fetchRatedTv(context)),
+    ]);
+
+    if (!mounted || fetchId != _profileFetchId) return;
+    setState(() {
+      _isLoading = false;
+      if (firstError == null) {
+        _lastSuccessfulFetch = DateTime.now();
+        _loadError = null;
+      } else {
+        _lastSuccessfulFetch = null;
+        _loadError = formatNetworkError(firstError!);
+      }
+    });
   }
 
   /// Fetch last-air fields for [series] with a concurrency pool and app-lifetime cache.
@@ -406,7 +381,8 @@ class _ProfilePageState extends State<ProfilePage> {
           return;
         }
         try {
-          final details = await fetchSerieDetails(serieId, region);
+          final details =
+              await fetchSerieDetails(serieId, region, client: _client);
           final entry = <String, dynamic>{
             'last_air_date': details['last_air_date'],
             'last_episode_to_air': details['last_episode_to_air'],
@@ -460,37 +436,26 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> fetchTvWatchList(BuildContext context) async {
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
+    final session = SessionStore.getSession(widget.sessionBox);
+    if (session == null) return;
     final region =
         Provider.of<RegionProvider>(context, listen: false).currentRegion;
     final baseUrl = getBaseUrl(region);
 
     final currentFetchId = ++_tvWatchListFetchId;
 
-    final response = await apiClient.get(
+    final response = await _client.get(
       Uri.parse(
-        '${baseUrl}account/$accountId/watchlist/tv?api_key=$apiKey&session_id=$sessionData&page=1',
+        '${baseUrl}account/${session.accountId}/watchlist/tv?api_key=$_apiKey&session_id=${session.sessionId}&page=1',
       ),
     );
 
     if (response.statusCode == 200) {
-      if (currentFetchId != _tvWatchListFetchId) return;
+      if (currentFetchId != _tvWatchListFetchId || !mounted) return;
       final Map<String, dynamic> decoded = json.decode(response.body);
-      final List<Serie> series = [];
       final List<dynamic> results = decoded['results'] ?? [];
+      final series = results.map(_serieFromJson).toList();
       recentEpisodes.clear();
-
-      for (var result in results) {
-        final serie = Serie(
-            name: result['name'],
-            posterPath: result['poster_path'] ?? '',
-            overView: result['overview'] ?? '',
-            id: result['id'],
-            score: result['vote_average'] ?? '');
-        series.add(serie);
-      }
 
       setState(() {
         tvWatchList = series;
@@ -500,23 +465,25 @@ class _ProfilePageState extends State<ProfilePage> {
       final allSerieDetails =
           await _fetchSerieAirDetailsPooled(series, region);
 
-      if (currentFetchId != _tvWatchListFetchId) return;
+      if (currentFetchId != _tvWatchListFetchId || !mounted) return;
 
       final pageRecentEpisodes =
           _recentEpisodesFromDetails(series, allSerieDetails, today);
 
       // Sort recentEpisodes by lastAirDate in descending order (newest first)
-      pageRecentEpisodes.sort((a, b) => DateTime.parse(b.lastAirDate!).compareTo(DateTime.parse(a.lastAirDate!)));
+      pageRecentEpisodes.sort((a, b) =>
+          DateTime.parse(b.lastAirDate!).compareTo(DateTime.parse(a.lastAirDate!)));
       setState(() {
         recentEpisodes = pageRecentEpisodes;
       });
 
       final int totalPages = decoded['total_pages'] ?? 1;
       if (totalPages > 1) {
-        _fetchRemainingTvWatchList(currentFetchId, totalPages, baseUrl, accountId, sessionData, region);
+        _fetchRemainingTvWatchList(currentFetchId, totalPages, baseUrl,
+            session.accountId, session.sessionId, region);
       }
     } else {
-      throw Exception('Failed to load trending series data');
+      throw Exception('Failed to load TV watchlist (${response.statusCode})');
     }
   }
 
@@ -534,18 +501,11 @@ class _ProfilePageState extends State<ProfilePage> {
       final pages = List.generate(end - start + 1, (i) => start + i);
       final pageResults = await Future.wait(pages.map((page) async {
         try {
-          final response = await apiClient.get(Uri.parse(urlForPage(page)));
+          final response = await _client.get(Uri.parse(urlForPage(page)));
           if (response.statusCode != 200) return <Serie>[];
-          final results = json.decode(response.body)['results'] as List<dynamic>? ?? [];
-          return results
-              .map((result) => Serie(
-                    name: result['name'],
-                    posterPath: result['poster_path'] ?? '',
-                    overView: result['overview'] ?? '',
-                    id: result['id'],
-                    score: result['vote_average'] ?? '',
-                  ))
-              .toList();
+          final results =
+              json.decode(response.body)['results'] as List<dynamic>? ?? [];
+          return results.map(_serieFromJson).toList();
         } catch (_) {
           return <Serie>[];
         }
@@ -562,7 +522,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final extra = await _fetchRemainingSeriePages(
       totalPages: totalPages,
       urlForPage: (page) =>
-          '${baseUrl}account/$accountId/watchlist/tv?api_key=$apiKey&session_id=$sessionData&page=$page',
+          '${baseUrl}account/$accountId/watchlist/tv?api_key=$_apiKey&session_id=$sessionData&page=$page',
       isCurrent: () => fetchId == _tvWatchListFetchId,
     );
     if (extra.isEmpty || fetchId != _tvWatchListFetchId || !mounted) return;
@@ -587,121 +547,67 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
-  Future<void> fetchFavoriteSeries(BuildContext context) async {
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
+  Future<void> _fetchSerieCollection({
+    required String endpoint,
+    required int Function() nextFetchId,
+    required bool Function(int id) isCurrent,
+    required void Function(List<Serie> firstPage) onFirstPage,
+    required void Function(List<Serie> extra) onExtraPages,
+  }) async {
+    final session = SessionStore.getSession(widget.sessionBox);
+    if (session == null) return;
     final region =
         Provider.of<RegionProvider>(context, listen: false).currentRegion;
     final baseUrl = getBaseUrl(region);
+    final currentFetchId = nextFetchId();
 
-    final currentFetchId = ++_tvFavoritesFetchId;
+    String urlForPage(int page) =>
+        '${baseUrl}account/${session.accountId}/$endpoint?api_key=$_apiKey&session_id=${session.sessionId}&page=$page';
 
-    final response = await apiClient.get(
-      Uri.parse(
-        '${baseUrl}account/$accountId/favorite/tv?api_key=$apiKey&session_id=$sessionData&page=1',
-      ),
-    );
+    final response = await _client.get(Uri.parse(urlForPage(1)));
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load $endpoint (${response.statusCode})');
+    }
+    if (!isCurrent(currentFetchId) || !mounted) return;
 
-    if (response.statusCode == 200) {
-      if (currentFetchId != _tvFavoritesFetchId) return;
-      final Map<String, dynamic> decoded = json.decode(response.body);
-      final List<Serie> series = [];
-      final List<dynamic> results = decoded['results'] ?? [];
+    final Map<String, dynamic> decoded = json.decode(response.body);
+    final List<dynamic> results = decoded['results'] ?? [];
+    final series = results.map(_serieFromJson).toList();
 
-      for (var result in results) {
-        final serie = Serie(
-            name: result['name'],
-            posterPath: result['poster_path'] ?? '',
-            overView: result['overview'] ?? '',
-            id: result['id'],
-            score: result['vote_average'] ?? '');
-        series.add(serie);
-      }
+    setState(() {
+      onFirstPage(series);
+    });
 
+    final int totalPages = decoded['total_pages'] ?? 1;
+    if (totalPages > 1) {
+      final extra = await _fetchRemainingSeriePages(
+        totalPages: totalPages,
+        urlForPage: urlForPage,
+        isCurrent: () => isCurrent(currentFetchId),
+      );
+      if (extra.isEmpty || !isCurrent(currentFetchId) || !mounted) return;
       setState(() {
-        tvFavorites = series;
+        onExtraPages(extra);
       });
-
-      final int totalPages = decoded['total_pages'] ?? 1;
-      if (totalPages > 1) {
-        _fetchRemainingFavoriteSeries(currentFetchId, totalPages, baseUrl, accountId, sessionData);
-      }
-    } else {
-      throw Exception('Failed to load trending series data');
     }
   }
 
-  void _fetchRemainingFavoriteSeries(int fetchId, int totalPages, String baseUrl, String accountId, String sessionData) async {
-    final extra = await _fetchRemainingSeriePages(
-      totalPages: totalPages,
-      urlForPage: (page) =>
-          '${baseUrl}account/$accountId/favorite/tv?api_key=$apiKey&session_id=$sessionData&page=$page',
-      isCurrent: () => fetchId == _tvFavoritesFetchId,
-    );
-    if (extra.isEmpty || fetchId != _tvFavoritesFetchId || !mounted) return;
-    setState(() {
-      tvFavorites.addAll(extra);
-    });
-  }
+  Future<void> fetchFavoriteSeries(BuildContext context) =>
+      _fetchSerieCollection(
+        endpoint: 'favorite/tv',
+        nextFetchId: () => ++_tvFavoritesFetchId,
+        isCurrent: (id) => id == _tvFavoritesFetchId,
+        onFirstPage: (series) => tvFavorites = series,
+        onExtraPages: (extra) => tvFavorites.addAll(extra),
+      );
 
-  Future<void> fetchRatedTv(BuildContext context) async {
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
-    final region =
-        Provider.of<RegionProvider>(context, listen: false).currentRegion;
-    final baseUrl = getBaseUrl(region);
-
-    final currentFetchId = ++_tvRatedFetchId;
-
-    final response = await apiClient.get(
-      Uri.parse(
-        '${baseUrl}account/$accountId/rated/tv?api_key=$apiKey&session_id=$sessionData&page=1',
-      ),
-    );
-
-    if (response.statusCode == 200) {
-      if (currentFetchId != _tvRatedFetchId) return;
-      final Map<String, dynamic> decoded = json.decode(response.body);
-      final List<Serie> series = [];
-      final List<dynamic> results = decoded['results'] ?? [];
-
-      for (var result in results) {
-        final serie = Serie(
-            name: result['name'],
-            posterPath: result['poster_path'] ?? '',
-            overView: result['overview'] ?? '',
-            id: result['id'],
-            score: result['vote_average'] ?? '');
-        series.add(serie);
-      }
-
-      setState(() {
-        tvRated = series;
-      });
-
-      final int totalPages = decoded['total_pages'] ?? 1;
-      if (totalPages > 1) {
-        _fetchRemainingRatedTv(currentFetchId, totalPages, baseUrl, accountId, sessionData);
-      }
-    } else {
-      throw Exception('Failed to load trending series data');
-    }
-  }
-
-  void _fetchRemainingRatedTv(int fetchId, int totalPages, String baseUrl, String accountId, String sessionData) async {
-    final extra = await _fetchRemainingSeriePages(
-      totalPages: totalPages,
-      urlForPage: (page) =>
-          '${baseUrl}account/$accountId/rated/tv?api_key=$apiKey&session_id=$sessionData&page=$page',
-      isCurrent: () => fetchId == _tvRatedFetchId,
-    );
-    if (extra.isEmpty || fetchId != _tvRatedFetchId || !mounted) return;
-    setState(() {
-      tvRated.addAll(extra);
-    });
-  }
+  Future<void> fetchRatedTv(BuildContext context) => _fetchSerieCollection(
+        endpoint: 'rated/tv',
+        nextFetchId: () => ++_tvRatedFetchId,
+        isCurrent: (id) => id == _tvRatedFetchId,
+        onFirstPage: (series) => tvRated = series,
+        onExtraPages: (extra) => tvRated.addAll(extra),
+      );
 
 
   void _showLogoutDialog(BuildContext context) {
@@ -982,7 +888,9 @@ class _ProfilePageState extends State<ProfilePage> {
           ],
         ),
       ),
-      body: ScrollConfiguration(
+      body: RefreshIndicator(
+        onRefresh: () => checkInternetAndFetchData(force: true),
+        child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(
           dragDevices: {
             PointerDeviceKind.touch,
@@ -992,6 +900,9 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
 
           child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
             scrollDirection: Axis.vertical,
             padding: EdgeInsets.only(
               bottom: TvFocusModeManager.isTvDevice ? 0.0 : BottomBar.getHeight(context),
@@ -999,6 +910,17 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Column(
               children: [
                 _buildProfileHeader(),
+                if (_isLoading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: LinearProgressIndicator(),
+                  ),
+                if (_loadError != null)
+                  AsyncErrorRetry(
+                    compact: true,
+                    message: _loadError!,
+                    onRetry: () => checkInternetAndFetchData(force: true),
+                  ),
                 Card(
                 shadowColor: Colors.black,
                 shape: RoundedRectangleBorder(
@@ -1627,6 +1549,8 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ]),
           ),
-        ));
+        ),
+      ),
+    );
   }
 }

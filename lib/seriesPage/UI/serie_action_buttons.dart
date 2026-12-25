@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:hive/hive.dart';
+import 'package:Mirarr/services/session_store.dart';
 import 'package:Mirarr/widgets/m3_expressive_rating_bar.dart';
 import 'package:Mirarr/seriesPage/function/series_tmdb_actions.dart';
 import 'package:Mirarr/widgets/profile.dart';
@@ -47,19 +47,20 @@ class _SerieWatchlistButtonState extends State<SerieWatchlistButton> {
 
   Future<void> _toggleWatchlist() async {
     if (_isWatchlist == null || !widget.isUserLoggedIn) return;
+    final session = SessionStore.getSession();
+    if (session == null) return;
+
     final currentStatus = _isWatchlist!;
     setState(() {
       _isWatchlist = !currentStatus;
     });
 
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
-
     if (currentStatus) {
-      await removeFromWatchList(accountId, sessionData, widget.serieId, context);
+      await removeFromWatchList(
+          session.accountId, session.sessionId, widget.serieId, context);
     } else {
-      await addWatchList(accountId, sessionData, widget.serieId, context);
+      await addWatchList(
+          session.accountId, session.sessionId, widget.serieId, context);
     }
     profileRefreshNotifier.value++;
   }
@@ -140,19 +141,20 @@ class _SerieFavoriteButtonState extends State<SerieFavoriteButton> {
 
   Future<void> _toggleFavorite() async {
     if (_isFavorite == null || !widget.isUserLoggedIn) return;
+    final session = SessionStore.getSession();
+    if (session == null) return;
+
     final currentStatus = _isFavorite!;
     setState(() {
       _isFavorite = !currentStatus;
     });
 
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
-
     if (currentStatus) {
-      await removeFromFavorite(accountId, sessionData, widget.serieId, context);
+      await removeFromFavorite(
+          session.accountId, session.sessionId, widget.serieId, context);
     } else {
-      await addFavorite(accountId, sessionData, widget.serieId, context);
+      await addFavorite(
+          session.accountId, session.sessionId, widget.serieId, context);
     }
     profileRefreshNotifier.value++;
   }
@@ -260,8 +262,8 @@ class _SerieRatingButtonState extends State<SerieRatingButton> {
                   });
                 },
                 onRatingEnd: (rating) async {
-                  final openbox = Hive.box('sessionBox');
-                  final String sessionData = openbox.get('sessionData');
+                  final sessionData = SessionStore.getSessionId();
+                  if (sessionData == null) return;
                   await addRating(sessionData, widget.serieId, rating, context);
                   profileRefreshNotifier.value++;
                 },
@@ -272,14 +274,16 @@ class _SerieRatingButtonState extends State<SerieRatingButton> {
               const SizedBox(height: 10),
               ExpressiveInteractiveContainer(
                 onTap: () async {
-                  final openbox = Hive.box('sessionBox');
-                  final String sessionData = openbox.get('sessionData');
-                  removeRating(sessionData, widget.serieId, context);
+                  final sessionData = SessionStore.getSessionId();
+                  if (sessionData == null) return;
                   Navigator.of(sheetContext).pop();
-                  setState(() {
-                    _isRated = false;
-                    _userRating = null;
-                  });
+                  if (mounted) {
+                    setState(() {
+                      _isRated = false;
+                      _userRating = null;
+                    });
+                  }
+                  await removeRating(sessionData, widget.serieId, context);
                   profileRefreshNotifier.value++;
                 },
                 borderRadius: RetroPixelThemeExtension.radiusOr(context, 16),

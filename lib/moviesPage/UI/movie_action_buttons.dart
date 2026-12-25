@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:hive/hive.dart';
+import 'package:Mirarr/services/session_store.dart';
 import 'package:Mirarr/widgets/m3_expressive_rating_bar.dart';
 import 'package:Mirarr/database/watch_history_database.dart';
 import 'package:Mirarr/moviesPage/functions/movie_tmdb_actions.dart';
@@ -197,19 +197,20 @@ class _MovieWatchlistButtonState extends State<MovieWatchlistButton> {
 
   Future<void> _toggleWatchlist() async {
     if (_isWatchlist == null || !widget.isUserLoggedIn) return;
+    final session = SessionStore.getSession();
+    if (session == null) return;
+
     final currentStatus = _isWatchlist!;
     setState(() {
       _isWatchlist = !currentStatus;
     });
 
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
-
     if (currentStatus) {
-      await removeFromWatchList(accountId, sessionData, widget.movieId, context);
+      await removeFromWatchList(
+          session.accountId, session.sessionId, widget.movieId, context);
     } else {
-      await addWatchList(accountId, sessionData, widget.movieId, context);
+      await addWatchList(
+          session.accountId, session.sessionId, widget.movieId, context);
     }
     profileRefreshNotifier.value++;
   }
@@ -290,19 +291,20 @@ class _MovieFavoriteButtonState extends State<MovieFavoriteButton> {
 
   Future<void> _toggleFavorite() async {
     if (_isFavorite == null || !widget.isUserLoggedIn) return;
+    final session = SessionStore.getSession();
+    if (session == null) return;
+
     final currentStatus = _isFavorite!;
     setState(() {
       _isFavorite = !currentStatus;
     });
 
-    final openbox = Hive.box('sessionBox');
-    final String accountId = openbox.get('accountId');
-    final String sessionData = openbox.get('sessionData');
-
     if (currentStatus) {
-      await removeFromFavorite(accountId, sessionData, widget.movieId, context);
+      await removeFromFavorite(
+          session.accountId, session.sessionId, widget.movieId, context);
     } else {
-      await addFavorite(accountId, sessionData, widget.movieId, context);
+      await addFavorite(
+          session.accountId, session.sessionId, widget.movieId, context);
     }
     profileRefreshNotifier.value++;
   }
@@ -546,8 +548,8 @@ class _MovieRatingButtonState extends State<MovieRatingButton> {
                   });
                 },
                 onRatingEnd: (rating) async {
-                  final openbox = Hive.box('sessionBox');
-                  final String sessionData = openbox.get('sessionData');
+                  final sessionData = SessionStore.getSessionId();
+                  if (sessionData == null) return;
                   await addRating(sessionData, widget.movieId, rating, context);
                   profileRefreshNotifier.value++;
                 },
@@ -558,14 +560,16 @@ class _MovieRatingButtonState extends State<MovieRatingButton> {
               const SizedBox(height: 10),
               ExpressiveInteractiveContainer(
                 onTap: () async {
-                  final openbox = Hive.box('sessionBox');
-                  final String sessionData = openbox.get('sessionData');
-                  removeRating(sessionData, widget.movieId, context);
+                  final sessionData = SessionStore.getSessionId();
+                  if (sessionData == null) return;
                   Navigator.of(sheetContext).pop();
-                  setState(() {
-                    _isRated = false;
-                    _userRating = null;
-                  });
+                  if (mounted) {
+                    setState(() {
+                      _isRated = false;
+                      _userRating = null;
+                    });
+                  }
+                  await removeRating(sessionData, widget.movieId, context);
                   profileRefreshNotifier.value++;
                 },
                 borderRadius: RetroPixelThemeExtension.radiusOr(context, 16),

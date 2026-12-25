@@ -14,8 +14,8 @@ import 'package:Mirarr/moviesPage/functions/watch_links.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:flutter/material.dart';
-import 'package:hive/hive.dart';
 import 'package:intl/intl.dart';
+import 'package:Mirarr/services/session_store.dart';
 import 'package:Mirarr/moviesPage/UI/cast_crew_row.dart';
 import 'package:Mirarr/moviesPage/UI/movie_action_buttons.dart';
 import 'package:Mirarr/utils/retro_pixel_theme.dart';
@@ -147,8 +147,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
   }
 
   Future<void> checkUserLogin() async {
-    final openbox = Hive.box('sessionBox');
-    final sessionData = openbox.get('sessionData');
+    final sessionData = SessionStore.getSessionId();
     if (sessionData != null && mounted) {
       isUserLoggedIn.value = true;
     }
@@ -188,7 +187,7 @@ class _MovieDetailPageState extends State<MovieDetailPage> {
 
   Future<void> _fetchMovieDetails(String region) async {
     try {
-      final sessionId = Hive.box('sessionBox').get('sessionData') as String?;
+      final sessionId = SessionStore.getSessionId();
       final append = <String>[
         'credits',
         'images',

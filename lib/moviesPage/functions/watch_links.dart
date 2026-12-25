@@ -3,6 +3,7 @@ import 'package:Mirarr/functions/show_error_dialog.dart';
 import 'package:Mirarr/moviesPage/checkers/custom_tmdb_ids_effects.dart';
 import 'package:Mirarr/moviesPage/UI/iran_movie_watch_page.dart';
 import 'package:Mirarr/widgets/custom_divider.dart';
+import 'package:Mirarr/widgets/iran_watch_components.dart';
 import 'package:Mirarr/widgets/expressive_page_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -567,7 +568,12 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
                             style: TextStyle(color: Colors.grey),
                           ),
                         ),
-                      ...iranDownloads.map((item) => _buildDownloadItemTile(item)),
+                      ...iranDownloads.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: _buildDownloadItemTile(item),
+                        ),
+                      ),
                     ],
                   ],
                 ],
@@ -580,161 +586,18 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
   }
 
   Widget _buildDownloadItemTile(DownloadItem item) {
-    // Extract quality info from filename
-    String quality = '';
-    if (item.fileName.contains('1080p')) {
-      quality = '1080p';
-    } else if (item.fileName.contains('720p')) {
-      quality = '720p';
-    } else if (item.fileName.contains('480p')) {
-      quality = '480p';
-    } else if (item.fileName.contains('2160p') || item.fileName.contains('4K')) {
-      quality = '4K';
-    }
-
-    // Extract codec info
-    String codec = '';
-    if (item.fileName.contains('x265') || item.fileName.contains('HEVC')) {
-      codec = 'x265';
-    } else if (item.fileName.contains('x264')) {
-      codec = 'x264';
-    }
-
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: widget.mainColor.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(
-          Icons.movie_outlined,
-          color: widget.mainColor,
-          size: 20,
-        ),
-      ),
-      title: Text(
-        item.fileName,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-        ),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.grey[800],
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                item.server,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 10,
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: widget.mainColor.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                item.size,
-                style: TextStyle(
-                  color: widget.mainColor,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            if (quality.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.blue.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  quality,
-                  style: const TextStyle(
-                    color: Colors.blue,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            if (codec.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.purple.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  codec,
-                  style: const TextStyle(
-                    color: Colors.purple,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            if (item.mayCensorContent)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Text(
-                  '⚠ May Contain Censors',
-                  style: TextStyle(
-                    color: Colors.orange,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            icon: Icon(
-              Icons.copy,
-              color: widget.mainColor,
-              size: 20,
-            ),
-            onPressed: () => _copyToClipboard(context, item.url),
-            tooltip: 'Copy URL',
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.download,
-              color: widget.mainColor,
-              size: 20,
-            ),
-            onPressed: () {
-              _launchUrl(Uri.parse(item.url));
-              Navigator.of(context).pop();
-            },
-            tooltip: 'Download',
-          ),
-        ],
-      ),
+    return IranDirectDownloadCard(
+      fileName: item.fileName,
+      server: item.server,
+      size: item.size,
+      qualitySource: item.fileName,
+      mayCensorContent: item.mayCensorContent,
+      accentColor: widget.mainColor,
+      onCopy: () => _copyToClipboard(context, item.url),
+      onDownload: () {
+        _launchUrl(Uri.parse(item.url));
+        Navigator.of(context).pop();
+      },
     );
   }
 }

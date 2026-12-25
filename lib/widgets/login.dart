@@ -11,8 +11,7 @@ import 'package:Mirarr/widgets/tv_focus_wrapper.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:tmdb_api/tmdb_api.dart';
 import 'package:Mirarr/services/api_client.dart';
-
-import 'package:hive/hive.dart';
+import 'package:Mirarr/services/session_store.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class LoginPage extends StatefulWidget {
@@ -53,24 +52,28 @@ class _LoginPageState extends State<LoginPage> {
         if (sessionData != null) {
           var accountData = await apiClient.get(Uri.parse(
               'https://api.themoviedb.org/3/account?api_key=$apiKey&session_id=$sessionData'));
+          if (!mounted) return;
           if (accountData.statusCode == 200) {
             final String accountId =
                 json.decode(accountData.body)['id'].toString();
-            _toProfile(sessionData, accountId);
+            await _toProfile(sessionData, accountId);
           } else {
             showErrorDialog('Error',
                 'Failed to get account Id. Please try again.', context);
           }
         } else {
+          if (!mounted) return;
           showErrorDialog('Error',
               'Failed to create session. Please try again later.', context);
         }
       } else {
         // Authentication failed
+        if (!mounted) return;
         showErrorDialog('Error',
             'Failed to login. Please check your credentials.', context);
       }
     } catch (e) {
+      if (!mounted) return;
       if (e.toString().contains('401')) {
         showErrorDialog('Error',
             'Invalid username or password. Please try again.', context);
@@ -79,9 +82,11 @@ class _LoginPageState extends State<LoginPage> {
             'An unexpected error occurred. Please try again later.', context);
       }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -113,10 +118,11 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  void _toProfile(String sessionData, String accountId) async {
-    final box = Hive.box('sessionBox');
-    await box.put('sessionData', sessionData);
-    await box.put('accountId', accountId);
+  Future<void> _toProfile(String sessionData, String accountId) async {
+    await SessionStore.saveSession(
+      sessionId: sessionData,
+      accountId: accountId,
+    );
   }
 
   @override

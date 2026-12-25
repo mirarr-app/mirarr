@@ -4,7 +4,7 @@ import 'package:Mirarr/seriesPage/models/serie.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:Mirarr/services/api_client.dart';
 
-final apiKey = dotenv.env['TMDB_API_KEY'];
+String? get _apiKey => dotenv.env['TMDB_API_KEY'];
 
 List<Serie> _parseSeries(String responseBody) {
   final List<Serie> series = [];
@@ -24,10 +24,11 @@ List<Serie> _parseSeries(String responseBody) {
   return series;
 }
 
-Future<List<Serie>> fetchTrendingSeries(String region) async {
+Future<List<Serie>> fetchTrendingSeries(String region, {ApiClient? client}) async {
   final baseUrl = getBaseUrl(region);
-  final response = await apiClient.get(
-    Uri.parse('${baseUrl}trending/tv/day?api_key=$apiKey'),
+  final activeClient = client ?? apiClient;
+  final response = await activeClient.get(
+    Uri.parse('${baseUrl}trending/tv/day?api_key=$_apiKey'),
   );
 
   if (response.statusCode == 200) {

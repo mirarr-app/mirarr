@@ -2,6 +2,7 @@ import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/functions/show_error_dialog.dart';
 import 'package:Mirarr/seriesPage/checkers/custom_tmdb_ids_effects_series.dart';
 import 'package:Mirarr/widgets/custom_divider.dart';
+import 'package:Mirarr/widgets/iran_watch_components.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -489,22 +490,46 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
                     else ...[
                       if (iranDownloadsError != null)
                         Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  iranDownloadsError!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: _loadIranDownloads,
+                                icon: const Icon(Icons.refresh_rounded, size: 16),
+                                label: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (iranDownloadsLoaded &&
+                          iranDownloadsError == null &&
+                          iranDownloads.isEmpty)
+                        Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text(
-                            iranDownloadsError!,
-                            style: TextStyle(color: Colors.red[300]),
-                          ),
-                        ),
-                      if (iranDownloadsLoaded && iranDownloads.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text(
                             'No direct downloads available for this episode',
-                            style: TextStyle(color: Colors.grey),
+                            style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
                           ),
                         ),
-                      ...iranDownloads
-                          .map((item) => _buildDownloadItemTile(item)),
+                      ...iranDownloads.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: _buildDownloadItemTile(item),
+                        ),
+                      ),
                     ],
                   ],
                 ],
@@ -517,178 +542,28 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
   }
 
   Widget _buildDownloadItemTile(SeriesDownloadItem item) {
-    // Extract quality info from quality string
-    String quality = '';
-    if (item.quality.contains('1080p')) {
-      quality = '1080p';
-    } else if (item.quality.contains('720p')) {
-      quality = '720p';
-    } else if (item.quality.contains('480p')) {
-      quality = '480p';
-    } else if (item.quality.contains('2160p') || item.quality.contains('4K')) {
-      quality = '4K';
-    }
-
-    // Extract codec info
-    String codec = '';
-    if (item.quality.contains('x265') || item.quality.contains('HEVC')) {
-      codec = 'x265';
-    } else if (item.quality.contains('x264')) {
-      codec = 'x264';
-    }
-
     // Extract size info (after the /)
     String size = '';
     if (item.quality.contains('/')) {
       size = item.quality.split('/').last.trim();
     }
 
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: widget.mainColor.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(
-          Icons.tv,
-          color: widget.mainColor,
-          size: 20,
-        ),
-      ),
-      title: Text(
-        item.fileName,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-        ),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.grey[800],
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                item.server,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 10,
-                ),
-              ),
-            ),
-            if (size.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: widget.mainColor.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  size,
-                  style: TextStyle(
-                    color: widget.mainColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            if (quality.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.blue.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  quality,
-                  style: const TextStyle(
-                    color: Colors.blue,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            if (codec.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.purple.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  codec,
-                  style: const TextStyle(
-                    color: Colors.purple,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            if (item.subtitleUrl != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Text(
-                  'Subs',
-                  style: TextStyle(
-                    color: Colors.green,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (item.subtitleUrl != null)
-            IconButton(
-              icon: const Icon(
-                Icons.subtitles,
-                color: Colors.green,
-                size: 20,
-              ),
-              onPressed: () => _launchUrl(Uri.parse(item.subtitleUrl!)),
-              tooltip: 'Download Subtitle',
-            ),
-          IconButton(
-            icon: Icon(
-              Icons.copy,
-              color: widget.mainColor,
-              size: 20,
-            ),
-            onPressed: () => _copyToClipboard(context, item.url),
-            tooltip: 'Copy URL',
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.download,
-              color: widget.mainColor,
-              size: 20,
-            ),
-            onPressed: () {
-              _launchUrl(Uri.parse(item.url));
-              Navigator.of(context).pop();
-            },
-            tooltip: 'Download',
-          ),
-        ],
-      ),
+    return IranDirectDownloadCard(
+      fileName: item.fileName,
+      server: item.server,
+      size: size,
+      qualitySource: item.quality,
+      subtitleUrl: item.subtitleUrl,
+      accentColor: widget.mainColor,
+      fallbackIcon: Icons.tv_rounded,
+      onDownloadSubtitle: item.subtitleUrl != null
+          ? () => _launchUrl(Uri.parse(item.subtitleUrl!))
+          : null,
+      onCopy: () => _copyToClipboard(context, item.url),
+      onDownload: () {
+        _launchUrl(Uri.parse(item.url));
+        Navigator.of(context).pop();
+      },
     );
   }
 }

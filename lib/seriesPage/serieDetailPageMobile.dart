@@ -394,21 +394,24 @@ class _SerieDetailPageMobile extends StatelessWidget {
                                         : null,
                                     onTap: () async {
                                       if (isSerieWatchlist == null) return;
+                                      final session = SessionStore.getSession();
+                                      if (session == null) return;
                                       final movieId = widget.serieId;
-                                      final openbox = Hive.box('sessionBox');
-                                      final String accountId =
-                                          openbox.get('accountId');
-                                      final String sessionData =
-                                          openbox.get('sessionData');
                                       if (isSerieWatchlist) {
                                         state.isSerieWatchlist.value = false;
-                                        await removeFromWatchList(accountId,
-                                            sessionData, movieId, context);
+                                        await removeFromWatchList(
+                                            session.accountId,
+                                            session.sessionId,
+                                            movieId,
+                                            context);
                                         profileRefreshNotifier.value++;
                                       } else {
                                         state.isSerieWatchlist.value = true;
-                                        await addWatchList(accountId,
-                                            sessionData, movieId, context);
+                                        await addWatchList(
+                                            session.accountId,
+                                            session.sessionId,
+                                            movieId,
+                                            context);
                                         profileRefreshNotifier.value++;
                                       }
                                     },
@@ -440,21 +443,24 @@ class _SerieDetailPageMobile extends StatelessWidget {
                                         : null,
                                     onTap: () async {
                                       if (isSerieFavorite == null) return;
+                                      final session = SessionStore.getSession();
+                                      if (session == null) return;
                                       final movieId = widget.serieId;
-                                      final openbox = Hive.box('sessionBox');
-                                      final String accountId =
-                                          openbox.get('accountId');
-                                      final String sessionData =
-                                          openbox.get('sessionData');
                                       if (isSerieFavorite) {
                                         state.isSerieFavorite.value = false;
-                                        await removeFromFavorite(accountId,
-                                            sessionData, movieId, context);
+                                        await removeFromFavorite(
+                                            session.accountId,
+                                            session.sessionId,
+                                            movieId,
+                                            context);
                                         profileRefreshNotifier.value++;
                                       } else {
                                         state.isSerieFavorite.value = true;
-                                        await addFavorite(accountId, sessionData,
-                                            movieId, context);
+                                        await addFavorite(
+                                            session.accountId,
+                                            session.sessionId,
+                                            movieId,
+                                            context);
                                         profileRefreshNotifier.value++;
                                       }
                                     },
@@ -511,11 +517,10 @@ class _SerieDetailPageMobile extends StatelessWidget {
                                                       rating;
                                                 },
                                                 onRatingEnd: (rating) async {
+                                                  final sessionData =
+                                                      SessionStore.getSessionId();
+                                                  if (sessionData == null) return;
                                                   final movieId = widget.serieId;
-                                                  final openbox =
-                                                      Hive.box('sessionBox');
-                                                  final String sessionData =
-                                                      openbox.get('sessionData');
                                                   await addRating(sessionData,
                                                       movieId, rating, context);
                                                   profileRefreshNotifier
@@ -529,17 +534,16 @@ class _SerieDetailPageMobile extends StatelessWidget {
                                             ),
                                             GestureDetector(
                                               onTap: () async {
-                                                final openbox =
-                                                    Hive.box('sessionBox');
-
-                                                final String sessionData =
-                                                    openbox.get('sessionData');
-                                                removeRating(sessionData,
-                                                    widget.serieId, context);
+                                                final sessionData =
+                                                    SessionStore.getSessionId();
+                                                if (sessionData == null) return;
                                                 Navigator.of(context).pop();
                                                 state.isSerieRated.value =
                                                     false;
                                                 state.userRating.value = null;
+                                                await removeRating(sessionData,
+                                                    widget.serieId, context);
+                                                profileRefreshNotifier.value++;
                                               },
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
@@ -623,13 +627,11 @@ class _SerieDetailPageMobile extends StatelessWidget {
                                                 itemSize: 32.0,
                                                 allowHalfRating: true,
                                                 onRatingUpdate: (rating) async {
+                                                  final sessionData =
+                                                      SessionStore.getSessionId();
+                                                  if (sessionData == null) return;
                                                   final movieId =
                                                       widget.serieId;
-                                                  final openbox =
-                                                      Hive.box('sessionBox');
-
-                                                  final String sessionData =
-                                                      openbox.get('sessionData');
                                                   state.isSerieRated.value = {
                                                     'value': rating
                                                   };

@@ -5,7 +5,7 @@ import 'package:Mirarr/moviesPage/models/movie.dart';
 import 'package:Mirarr/services/api_client.dart';
 import 'package:Mirarr/functions/get_base_url.dart';
 
-final apiKey = dotenv.env['TMDB_API_KEY'];
+String? get _apiKey => dotenv.env['TMDB_API_KEY'];
 
 List<Movie> _parseMovies(String responseBody) {
   final List<Movie> movies = [];
@@ -25,12 +25,13 @@ List<Movie> _parseMovies(String responseBody) {
   return movies;
 }
 
-Future<List<Movie>> fetchTrendingMovies(String region) async {
+Future<List<Movie>> fetchTrendingMovies(String region, {ApiClient? client}) async {
   final baseUrl = getBaseUrl(region);
+  final activeClient = client ?? apiClient;
 
-  final response = await apiClient.get(
+  final response = await activeClient.get(
     Uri.parse(
-      '${baseUrl}trending/movie/week?api_key=$apiKey',
+      '${baseUrl}trending/movie/week?api_key=$_apiKey',
     ),
   );
 

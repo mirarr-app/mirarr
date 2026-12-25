@@ -8,7 +8,9 @@ import 'package:Mirarr/moviesPage/UI/movie_result.dart';
 import 'package:Mirarr/moviesPage/functions/on_tap_movie.dart';
 import 'package:Mirarr/seriesPage/UI/serie_result.dart';
 import 'package:Mirarr/seriesPage/function/on_tap_serie.dart';
+import 'package:Mirarr/widgets/async_error_retry.dart';
 import 'package:Mirarr/widgets/discover/discover_with_filters.dart';
+import 'package:Mirarr/widgets/m3_expressive_spinner.dart';
 import 'package:Mirarr/widgets/models/person.dart';
 import 'package:Mirarr/widgets/person_result.dart';
 import 'package:Mirarr/widgets/tv_focus_wrapper.dart';
@@ -24,7 +26,9 @@ import 'package:Mirarr/seriesPage/models/serie.dart';
 import 'package:provider/provider.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({Key? key}) : super(key: key);
+  final ApiClient? client;
+
+  const SearchScreen({Key? key, this.client}) : super(key: key);
 
   @override
   _SearchScreenState createState() => _SearchScreenState();
@@ -37,10 +41,13 @@ class _SearchScreenState extends State<SearchScreen>
   List<Serie> tvResults = [];
   List<Person> personResults = [];
 
-  final apiKey = dotenv.env['TMDB_API_KEY'];
+  String? get _apiKey => dotenv.env['TMDB_API_KEY'];
+  ApiClient get _client => widget.client ?? apiClient;
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounce;
   int _searchFetchId = 0;
+  bool _isLoading = false;
+  String? _searchError;
 
   late FocusNode _searchFocusNode;
 
@@ -68,18 +75,32 @@ class _SearchScreenState extends State<SearchScreen>
 
   void _onSearchChanged() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () {
-      final query = _searchController.text.trim();
+    final query = _searchController.text.trim();
+    if (query.isEmpty) {
+      _searchFetchId++;
       if (!mounted) return;
-      if (query.isNotEmpty) {
-        _runSearch(query);
-      } else {
-        _searchFetchId++;
-        setState(() {
-          movieResults = [];
-          tvResults = [];
-          personResults = [];
-        });
+      setState(() {
+        _isLoading = false;
+        _searchError = null;
+        movieResults = [];
+        tvResults = [];
+        personResults = [];
+      });
+      return;
+    }
+
+    if (mounted && (!_isLoading || _searchError != null)) {
+      setState(() {
+        _isLoading = true;
+        _searchError = null;
+      });
+    }
+
+    _debounce = Timer(const Duration(milliseconds: 500), () {
+      final latestQuery = _searchController.text.trim();
+      if (!mounted) return;
+      if (latestQuery.isNotEmpty) {
+        _runSearch(latestQuery);
       }
     });
   }
@@ -91,6 +112,13 @@ class _SearchScreenState extends State<SearchScreen>
     final encodedQuery = Uri.encodeQueryComponent(query);
     final currentFetchId = ++_searchFetchId;
 
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _searchError = null;
+      });
+    }
+
     try {
       final results = await Future.wait([
         _fetchMovies(baseUrl, encodedQuery),
@@ -101,6 +129,8 @@ class _SearchScreenState extends State<SearchScreen>
       if (!mounted || currentFetchId != _searchFetchId) return;
 
       setState(() {
+        _isLoading = false;
+        _searchError = null;
         movieResults = results[0] as List<Movie>;
         tvResults = results[1] as List<Serie>;
         personResults = results[2] as List<Person>;
@@ -108,13 +138,17 @@ class _SearchScreenState extends State<SearchScreen>
     } catch (e) {
       if (!mounted || currentFetchId != _searchFetchId) return;
       debugPrint('Search failed for "$query": $e');
+      setState(() {
+        _isLoading = false;
+        _searchError = formatNetworkError(e);
+      });
     }
   }
 
   Future<List<Movie>> _fetchMovies(String baseUrl, String encodedQuery) async {
-    final response = await apiClient.get(
+    final response = await _client.get(
       Uri.parse(
-        '${baseUrl}search/movie?api_key=$apiKey&query=$encodedQuery',
+        '${baseUrl}search/movie?api_key=$_apiKey&query=$encodedQuery',
       ),
     );
     if (response.statusCode != 200) {
@@ -138,9 +172,9 @@ class _SearchScreenState extends State<SearchScreen>
   }
 
   Future<List<Serie>> _fetchSeries(String baseUrl, String encodedQuery) async {
-    final response = await apiClient.get(
+    final response = await _client.get(
       Uri.parse(
-        '${baseUrl}search/tv?api_key=$apiKey&query=$encodedQuery',
+        '${baseUrl}search/tv?api_key=$_apiKey&query=$encodedQuery',
       ),
     );
     if (response.statusCode != 200) {
@@ -163,9 +197,9 @@ class _SearchScreenState extends State<SearchScreen>
   }
 
   Future<List<Person>> _fetchPeople(String baseUrl, String encodedQuery) async {
-    final response = await apiClient.get(
+    final response = await _client.get(
       Uri.parse(
-        '${baseUrl}search/person?api_key=$apiKey&query=$encodedQuery',
+        '${baseUrl}search/person?api_key=$_apiKey&query=$encodedQuery',
       ),
     );
     if (response.statusCode != 200) {
@@ -254,29 +288,35 @@ class _SearchScreenState extends State<SearchScreen>
     );
   }
 
-  Widget _buildMovieTab() {
+  Widget _buildSearchResultsTab<T>({
+    required List<T> items,
+    required String emptyMessage,
+    required IconData emptyIcon,
+    required String emptyPixelAsset,
+    required int Function(double width) crossAxisCountForWidth,
+    required double childAspectRatio,
+    required Widget Function(T item) itemBuilder,
+  }) {
     final query = _searchController.text.trim();
     if (query.isEmpty) {
-      return _buildEmptyState(
-        'Type to search for movies',
-        Icons.movie_outlined,
-        RetroPixelAssets.movies,
+      return _buildEmptyState(emptyMessage, emptyIcon, emptyPixelAsset);
+    }
+    if (_isLoading) {
+      return const Center(child: M3ExpressiveSpinner());
+    }
+    if (_searchError != null) {
+      return AsyncErrorRetry(
+        message: _searchError!,
+        onRetry: () => _runSearch(query),
       );
     }
-    if (movieResults.isEmpty) {
+    if (items.isEmpty) {
       return _buildNoResultsState(query);
     }
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final crossAxisCount = width > 1200
-            ? 5
-            : width > 800
-                ? 4
-                : width > 600
-                    ? 3
-                    : 2;
+        final crossAxisCount = crossAxisCountForWidth(constraints.maxWidth);
 
         return ScrollConfiguration(
           behavior: const ScrollBehavior().copyWith(
@@ -299,152 +339,81 @@ class _SearchScreenState extends State<SearchScreen>
               crossAxisCount: crossAxisCount,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
-              childAspectRatio: 1.77,
+              childAspectRatio: childAspectRatio,
             ),
-            itemCount: movieResults.length,
-            itemBuilder: (context, index) {
-              final movie = movieResults[index];
-              return TvFocusWrapper(
-                borderRadius: 16.0,
-                onTap: () => onTapMovie(movie.title, movie.id, context),
-                child: MovieSearchResult(
-                  movie: movie,
-                ),
-              );
-            },
+            itemCount: items.length,
+            itemBuilder: (context, index) => itemBuilder(items[index]),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildMovieTab() {
+    return _buildSearchResultsTab<Movie>(
+      items: movieResults,
+      emptyMessage: 'Type to search for movies',
+      emptyIcon: Icons.movie_outlined,
+      emptyPixelAsset: RetroPixelAssets.movies,
+      crossAxisCountForWidth: (width) => width > 1200
+          ? 5
+          : width > 800
+              ? 4
+              : width > 600
+                  ? 3
+                  : 2,
+      childAspectRatio: 1.77,
+      itemBuilder: (movie) => TvFocusWrapper(
+        borderRadius: 16.0,
+        onTap: () => onTapMovie(movie.title, movie.id, context),
+        child: MovieSearchResult(movie: movie),
+      ),
     );
   }
 
   Widget _buildTvTab() {
-    final query = _searchController.text.trim();
-    if (query.isEmpty) {
-      return _buildEmptyState(
-        'Type to search for TV shows',
-        Icons.tv_outlined,
-        RetroPixelAssets.tv,
-      );
-    }
-    if (tvResults.isEmpty) {
-      return _buildNoResultsState(query);
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final crossAxisCount = width > 1200
-            ? 5
-            : width > 800
-                ? 4
-                : width > 600
-                    ? 3
-                    : 2;
-
-        return ScrollConfiguration(
-          behavior: const ScrollBehavior().copyWith(
-            physics: const BouncingScrollPhysics(),
-            scrollbars: true,
-            dragDevices: {
-              PointerDeviceKind.touch,
-              PointerDeviceKind.mouse,
-              PointerDeviceKind.trackpad,
-            },
-          ),
-          child: GridView.builder(
-            padding: EdgeInsets.only(
-              left: 12,
-              right: 12,
-              top: 12,
-              bottom: BottomBar.getHeight(context),
-            ),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.77,
-            ),
-            itemCount: tvResults.length,
-            itemBuilder: (context, index) {
-              final serie = tvResults[index];
-              return TvFocusWrapper(
-                borderRadius: 16.0,
-                onTap: () => onTapSerie(serie.name, serie.id, context),
-                child: SerieSearchResult(
-                  serie: serie,
-                ),
-              );
-            },
-          ),
-        );
-      },
+    return _buildSearchResultsTab<Serie>(
+      items: tvResults,
+      emptyMessage: 'Type to search for TV shows',
+      emptyIcon: Icons.tv_outlined,
+      emptyPixelAsset: RetroPixelAssets.tv,
+      crossAxisCountForWidth: (width) => width > 1200
+          ? 5
+          : width > 800
+              ? 4
+              : width > 600
+                  ? 3
+                  : 2,
+      childAspectRatio: 1.77,
+      itemBuilder: (serie) => TvFocusWrapper(
+        borderRadius: 16.0,
+        onTap: () => onTapSerie(serie.name, serie.id, context),
+        child: SerieSearchResult(serie: serie),
+      ),
     );
   }
 
   Widget _buildPeopleTab() {
-    final query = _searchController.text.trim();
-    if (query.isEmpty) {
-      return _buildEmptyState(
-        'Type to search for people',
-        Icons.people_outline,
-        RetroPixelAssets.account,
-      );
-    }
-    if (personResults.isEmpty) {
-      return _buildNoResultsState(query);
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final crossAxisCount = width > 1200
-            ? 6
-            : width > 800
-                ? 4
-                : width > 600
-                    ? 3
-                    : 2;
-
-        return ScrollConfiguration(
-          behavior: const ScrollBehavior().copyWith(
-            physics: const BouncingScrollPhysics(),
-            scrollbars: true,
-            dragDevices: {
-              PointerDeviceKind.touch,
-              PointerDeviceKind.mouse,
-              PointerDeviceKind.trackpad,
-            },
-          ),
-          child: GridView.builder(
-            padding: EdgeInsets.only(
-              left: 12,
-              right: 12,
-              top: 12,
-              bottom: BottomBar.getHeight(context),
-            ),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.7,
-            ),
-            itemCount: personResults.length,
-            itemBuilder: (context, index) {
-              final person = personResults[index];
-              return TvFocusWrapper(
-                borderRadius: 16.0,
-                onTap: () => person.department == 'Acting'
-                    ? onTapCast(context, person.id)
-                    : onTapCrew(context, person.id),
-                child: PersonSearchResult(
-                  person: person,
-                ),
-              );
-            },
-          ),
-        );
-      },
+    return _buildSearchResultsTab<Person>(
+      items: personResults,
+      emptyMessage: 'Type to search for people',
+      emptyIcon: Icons.people_outline,
+      emptyPixelAsset: RetroPixelAssets.account,
+      crossAxisCountForWidth: (width) => width > 1200
+          ? 6
+          : width > 800
+              ? 4
+              : width > 600
+                  ? 3
+                  : 2,
+      childAspectRatio: 0.7,
+      itemBuilder: (person) => TvFocusWrapper(
+        borderRadius: 16.0,
+        onTap: () => person.department == 'Acting'
+            ? onTapCast(context, person.id)
+            : onTapCrew(context, person.id),
+        child: PersonSearchResult(person: person),
+      ),
     );
   }
 
@@ -520,9 +489,12 @@ class _SearchScreenState extends State<SearchScreen>
                                   icon: Icon(Icons.close_rounded,
                                       color: colorScheme.onSurfaceVariant),
                                   onPressed: () {
+                                    _debounce?.cancel();
                                     _searchController.clear();
                                     _searchFetchId++;
                                     setState(() {
+                                      _isLoading = false;
+                                      _searchError = null;
                                       movieResults = [];
                                       tvResults = [];
                                       personResults = [];
@@ -617,7 +589,7 @@ class _SearchScreenState extends State<SearchScreen>
                   _buildMovieTab(),
                   _buildTvTab(),
                   _buildPeopleTab(),
-                  DiscoverMoviesPage(),
+                  DiscoverMoviesPage(client: widget.client),
                 ],
               ),
             ),

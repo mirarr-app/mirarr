@@ -4,7 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:Mirarr/moviesPage/models/movie.dart';
 import 'package:Mirarr/services/api_client.dart';
 
-final apiKey = dotenv.env['TMDB_API_KEY'];
+String? get _apiKey => dotenv.env['TMDB_API_KEY'];
 
 class Genre {
   final int id;
@@ -43,10 +43,11 @@ List<Movie> _parseMovies(String responseBody) {
   return movies;
 }
 
-Future<List<Genre>> fetchGenres(String region) async {
+Future<List<Genre>> fetchGenres(String region, {ApiClient? client}) async {
   final baseUrl = getBaseUrl(region);
-  final response = await apiClient.get(
-    Uri.parse('${baseUrl}genre/movie/list?api_key=$apiKey'),
+  final activeClient = client ?? apiClient;
+  final response = await activeClient.get(
+    Uri.parse('${baseUrl}genre/movie/list?api_key=$_apiKey'),
   );
 
   if (response.statusCode == 200) {
@@ -56,12 +57,14 @@ Future<List<Genre>> fetchGenres(String region) async {
   }
 }
 
-Future<List<Movie>> fetchMoviesByGenre(int genreId, String region) async {
+Future<List<Movie>> fetchMoviesByGenre(int genreId, String region,
+    {ApiClient? client}) async {
   final baseUrl = getBaseUrl(region);
+  final activeClient = client ?? apiClient;
 
-  final response = await apiClient.get(
+  final response = await activeClient.get(
     Uri.parse(
-      '${baseUrl}discover/movie?api_key=$apiKey&with_genres=$genreId',
+      '${baseUrl}discover/movie?api_key=$_apiKey&with_genres=$genreId',
     ),
   );
 

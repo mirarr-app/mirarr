@@ -1,17 +1,24 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher_string.dart';
+import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/moviesPage/checkers/custom_tmdb_ids_effects.dart';
 import 'package:Mirarr/moviesPage/functions/f2m_parser.dart';
 import 'package:Mirarr/moviesPage/functions/watch_links.dart';
+import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/expressive_interactive_container.dart';
-import 'package:Mirarr/widgets/m3_expressive_spinner.dart';
+import 'package:Mirarr/widgets/iran_watch_components.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher_string.dart';
 
 class IranMovieWatchPage extends StatefulWidget {
   final int movieId;
   final String movieTitle;
   final String releaseDate;
   final String imdbId;
+  final Future<List<F2MSeasonGroup>> Function(String imdbId)? f2mLoader;
+  final Future<List<DownloadItem>> Function(
+      String title, String year, String imdbIdWithoutTT)? directLoader;
+  final Future<Map<String, Map<String, dynamic>>> Function()? watchOptionsLoader;
 
   const IranMovieWatchPage({
     super.key,
@@ -19,6 +26,9 @@ class IranMovieWatchPage extends StatefulWidget {
     required this.movieTitle,
     required this.releaseDate,
     required this.imdbId,
+    this.f2mLoader,
+    this.directLoader,
+    this.watchOptionsLoader,
   });
 
   @override
@@ -33,6 +43,7 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
   // 2. Direct Downloads (Priority 2)
   List<DownloadItem> _directDownloads = [];
   bool _isLoadingDirect = true;
+  String _selectedServer = 'All';
 
   // 3. GitHub Watch Options (Priority 3)
   Map<String, Map<String, dynamic>> _watchOptions = {};
@@ -44,15 +55,39 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
     _loadAllSources();
   }
 
-  void _loadAllSources() {
-    _loadF2M();
-    _loadDirectDownloads();
-    _loadWatchOptions();
+  Future<void> _loadAllSources() async {
+    await Future.wait([
+      _loadF2M(),
+      _loadDirectDownloads(),
+      _loadWatchOptions(),
+    ]);
+  }
+
+  Future<void> _refreshAll() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingF2M = true;
+        _isLoadingDirect = true;
+        _isLoadingWatchOptions = true;
+      });
+    }
+    await _loadAllSources();
+  }
+
+  String _readRegion() {
+    try {
+      return Provider.of<RegionProvider>(context, listen: false).currentRegion;
+    } catch (_) {
+      return 'iran';
+    }
   }
 
   Future<void> _loadF2M() async {
     try {
-      final groups = await fetchF2MDownloadLinks(widget.imdbId);
+      final region = _readRegion();
+      final groups = widget.f2mLoader != null
+          ? await widget.f2mLoader!(widget.imdbId)
+          : await fetchF2MDownloadLinks(widget.imdbId, region: region);
       if (mounted) {
         setState(() {
           _f2mGroups = groups;
@@ -76,7 +111,8 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
           ? widget.imdbId.substring(2)
           : widget.imdbId;
 
-      final downloads = await fetchAllIranDownloadLinks(
+      final loader = widget.directLoader ?? fetchAllIranDownloadLinks;
+      final downloads = await loader(
         widget.movieTitle,
         year,
         imdbIdWithoutTT,
@@ -85,6 +121,7 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
       if (mounted) {
         setState(() {
           _directDownloads = downloads;
+          _selectedServer = 'All';
           _isLoadingDirect = false;
         });
       }
@@ -92,6 +129,7 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
       if (mounted) {
         setState(() {
           _directDownloads = [];
+          _selectedServer = 'All';
           _isLoadingDirect = false;
         });
       }
@@ -100,7 +138,8 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
 
   Future<void> _loadWatchOptions() async {
     try {
-      final rawSources = await fetchSources();
+      final loader = widget.watchOptionsLoader ?? fetchSources;
+      final rawSources = await loader();
       final optionUrls = rawSources.map((key, value) {
         final url = value['url']
             .toString()
@@ -155,6 +194,7 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final mainColor = getMovieColor(context, widget.movieId);
     final isDoneLoadingAll =
         !_isLoadingF2M && !_isLoadingDirect && !_isLoadingWatchOptions;
@@ -162,14 +202,24 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
     final hasF2M = _f2mGroups.isNotEmpty;
     final hasDirect = _directDownloads.isNotEmpty;
     final hasWatch = _watchOptions.isNotEmpty;
-
+    final hasDownloadsSection =
+        _isLoadingF2M || hasF2M || _isLoadingDirect || hasDirect;
+    final hasWatchSection = _isLoadingWatchOptions || hasWatch;
     final hasAnyContent = hasF2M || hasDirect || hasWatch;
 
+    final servers = <String>{
+      for (final d in _directDownloads)
+        if (d.server.isNotEmpty) d.server,
+    }.toList();
+    final filteredDirect = _selectedServer == 'All'
+        ? _directDownloads
+        : _directDownloads.where((d) => d.server == _selectedServer).toList();
+
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
+      backgroundColor: colorScheme.surface,
       appBar: AppBar(
         scrolledUnderElevation: 0,
-        backgroundColor: theme.colorScheme.surface,
+        backgroundColor: colorScheme.surface,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -184,188 +234,357 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+            const SizedBox(height: 2),
             Row(
               children: [
                 if (widget.releaseDate.isNotEmpty) ...[
-                  Text(
-                    widget.releaseDate.split('-')[0],
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurfaceVariant,
+                  Flexible(
+                    child: Text(
+                      widget.releaseDate.split('-')[0],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                 ],
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: mainColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('🇮🇷', style: TextStyle(fontSize: 10)),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Iran Region',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: mainColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                IranRegionBadge(accentColor: mainColor),
               ],
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh Sources',
+            onPressed: _refreshAll,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
       ),
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          // Section 1: F2M Downloads (Priority 1)
-          if (_isLoadingF2M)
-            _buildLoadingSliver('F2M Downloads', mainColor)
-          else if (hasF2M)
-            ..._buildF2MSlivers(theme, mainColor),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
 
-          // Section 2: Direct Downloads (Priority 2)
-          if (_isLoadingDirect)
-            _buildLoadingSliver('Direct Downloads', mainColor)
-          else if (hasDirect)
-            ..._buildDirectDownloadsSlivers(theme, mainColor),
+          if (isDoneLoadingAll && !hasAnyContent) {
+            return _buildEmptyState(theme, colorScheme, mainColor);
+          }
 
-          // Section 3: Watch Options (Priority 3)
-          if (_isLoadingWatchOptions)
-            _buildLoadingSliver('Streaming Watch Options', mainColor)
-          else if (hasWatch)
-            ..._buildWatchOptionsSlivers(theme, mainColor),
+          final bool useSplitLayout =
+              width >= 1080 && hasDownloadsSection && hasWatchSection;
 
-          // All done and empty fallback
-          if (isDoneLoadingAll && !hasAnyContent)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: mainColor.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
+          if (useSplitLayout) {
+            final sidebarWidth = width >= 1480 ? 380.0 : 320.0;
+            final leftWidth = width - sidebarWidth - 68;
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: _refreshAll,
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
                         ),
-                        child: Icon(
-                          Icons.movie_outlined,
-                          size: 40,
-                          color: mainColor,
-                        ),
+                        slivers: [
+                          ..._buildDownloadsSectionSlivers(
+                            theme: theme,
+                            mainColor: mainColor,
+                            availableWidth: leftWidth,
+                            horizontalPadding: 4,
+                            hasF2M: hasF2M,
+                            hasDirect: hasDirect,
+                            servers: servers,
+                            filteredDirect: filteredDirect,
+                            maxColumns: 2,
+                          ),
+                          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No Options Available',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'No watch or download sources were found for this movie right now.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
+                  const SizedBox(width: 20),
+                  SizedBox(
+                    width: sidebarWidth,
+                    child: _buildWatchSidebarPanel(
+                      theme: theme,
+                      colorScheme: colorScheme,
+                      mainColor: mainColor,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final horizontalPadding = width >= 700 ? 24.0 : 16.0;
+          return RefreshIndicator(
+            onRefresh: _refreshAll,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              slivers: [
+                ..._buildDownloadsSectionSlivers(
+                  theme: theme,
+                  mainColor: mainColor,
+                  availableWidth: width - (horizontalPadding * 2),
+                  horizontalPadding: horizontalPadding,
+                  hasF2M: hasF2M,
+                  hasDirect: hasDirect,
+                  servers: servers,
+                  filteredDirect: filteredDirect,
+                  maxColumns: 3,
+                ),
+                if (_isLoadingWatchOptions)
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPadding > 16
+                          ? horizontalPadding - 16
+                          : 0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: IranSectionHeader(
+                        icon: Icons.play_circle_filled_rounded,
+                        pixelAsset: RetroPixelAssets.play,
+                        title: 'Streaming Watch Options',
+                        accentColor: mainColor,
+                        isLoading: true,
+                      ),
+                    ),
+                  )
+                else if (hasWatch)
+                  ..._buildWatchOptionsSlivers(
+                    theme: theme,
+                    mainColor: mainColor,
+                    availableWidth: width - (horizontalPadding * 2),
+                    horizontalPadding: horizontalPadding,
+                  ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: 28),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(
+      ThemeData theme, ColorScheme colorScheme, Color mainColor) {
+    return RefreshIndicator(
+      onRefresh: _refreshAll,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: mainColor.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.movie_outlined,
+                        size: 40,
+                        color: mainColor,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No Options Available',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'No watch or download sources were found for this movie right now.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton.tonalIcon(
+                      onPressed: _refreshAll,
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Try Again'),
+                    ),
+                  ],
                 ),
               ),
             ),
-
-          const SliverToBoxAdapter(
-            child: SizedBox(height: 24),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLoadingSliver(String title, Color mainColor) {
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: mainColor,
+  Widget _buildWatchSidebarPanel({
+    required ThemeData theme,
+    required ColorScheme colorScheme,
+    required Color mainColor,
+  }) {
+    final keys = _watchOptions.keys.toList();
+    return Container(
+      decoration: RetroPixelThemeExtension.adaptiveDecoration(
+        context,
+        fallbackRadius: 20,
+        color: colorScheme.surfaceContainerLow.withValues(alpha: 0.75),
+        fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.3),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IranSectionHeader(
+            icon: Icons.play_circle_filled_rounded,
+            pixelAsset: RetroPixelAssets.play,
+            title: 'Streaming Watch Options',
+            accentColor: mainColor,
+            count: _isLoadingWatchOptions ? null : keys.length,
+            isLoading: _isLoadingWatchOptions,
+          ),
+          if (!_isLoadingWatchOptions && keys.isNotEmpty)
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                physics: const BouncingScrollPhysics(),
+                itemCount: keys.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final key = keys[index];
+                  return _buildWatchOptionTile(
+                    theme,
+                    mainColor,
+                    key,
+                    _watchOptions[key],
+                    margin: EdgeInsets.zero,
+                  );
+                },
               ),
             ),
-            const SizedBox(width: 10),
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: M3ExpressiveSpinner(size: 16),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
 
-  // --- 1. F2M UI ---
-  List<Widget> _buildF2MSlivers(ThemeData theme, Color mainColor) {
-    final widgets = <Widget>[];
+  List<Widget> _buildDownloadsSectionSlivers({
+    required ThemeData theme,
+    required Color mainColor,
+    required double availableWidth,
+    required double horizontalPadding,
+    required bool hasF2M,
+    required bool hasDirect,
+    required List<String> servers,
+    required List<DownloadItem> filteredDirect,
+    required int maxColumns,
+  }) {
+    final headerOuterAdjust =
+        horizontalPadding > 16 ? horizontalPadding - 16 : 0.0;
+    return [
+      if (_isLoadingF2M)
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: headerOuterAdjust),
+          sliver: SliverToBoxAdapter(
+            child: IranSectionHeader(
+              icon: Icons.cloud_download_rounded,
+              pixelAsset: RetroPixelAssets.download,
+              title: 'F2M Downloads',
+              accentColor: mainColor,
+              isLoading: true,
+            ),
+          ),
+        )
+      else if (hasF2M)
+        ..._buildF2MSlivers(
+          theme: theme,
+          mainColor: mainColor,
+          availableWidth: availableWidth,
+          horizontalPadding: horizontalPadding,
+          maxColumns: maxColumns,
+        ),
+      if (_isLoadingDirect)
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: headerOuterAdjust),
+          sliver: SliverToBoxAdapter(
+            child: IranSectionHeader(
+              icon: Icons.dns_rounded,
+              pixelAsset: RetroPixelAssets.folder,
+              title: 'Direct Server Downloads',
+              accentColor: mainColor,
+              isLoading: true,
+            ),
+          ),
+        )
+      else if (hasDirect)
+        ..._buildDirectDownloadsSlivers(
+          theme: theme,
+          mainColor: mainColor,
+          availableWidth: availableWidth,
+          horizontalPadding: horizontalPadding,
+          servers: servers,
+          filteredDirect: filteredDirect,
+          maxColumns: maxColumns,
+        ),
+    ];
+  }
 
-    // Section Header
-    widgets.add(
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: mainColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.cloud_download_rounded, color: mainColor, size: 18),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'F2M Downloads',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: mainColor,
-                ),
-              ),
-            ],
+  // --- 1. F2M UI ---
+  List<Widget> _buildF2MSlivers({
+    required ThemeData theme,
+    required Color mainColor,
+    required double availableWidth,
+    required double horizontalPadding,
+    required int maxColumns,
+  }) {
+    final totalItems =
+        _f2mGroups.fold<int>(0, (sum, group) => sum + group.items.length);
+    final headerOuterAdjust =
+        horizontalPadding > 16 ? horizontalPadding - 16 : 0.0;
+    final widgets = <Widget>[
+      SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: headerOuterAdjust),
+        sliver: SliverToBoxAdapter(
+          child: IranSectionHeader(
+            icon: Icons.cloud_download_rounded,
+            pixelAsset: RetroPixelAssets.download,
+            title: 'F2M Downloads',
+            accentColor: mainColor,
+            count: totalItems,
           ),
         ),
       ),
-    );
+    ];
 
     for (final group in _f2mGroups) {
       if (group.seasonName.isNotEmpty) {
         widgets.add(
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding:
+                  EdgeInsets.fromLTRB(horizontalPadding, 4, horizontalPadding, 6),
               child: Text(
                 group.seasonName,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -375,17 +594,20 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
       }
 
       widgets.add(
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final item = group.items[index];
-                return _buildF2MItemCard(theme, mainColor, item);
-              },
-              childCount: group.items.length,
-            ),
-          ),
+        IranResponsiveSliverCardGrid(
+          availableWidth: availableWidth,
+          maxColumns: maxColumns,
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+          children: [
+            for (final item in group.items)
+              IranF2MItemCard(
+                item: item,
+                accentColor: mainColor,
+                margin: EdgeInsets.zero,
+                onLaunchUrl: _launchUrl,
+                onCopyUrl: _copyToClipboard,
+              ),
+          ],
         ),
       );
     }
@@ -393,440 +615,206 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
     return widgets;
   }
 
-  Widget _buildF2MItemCard(
-      ThemeData theme, Color mainColor, F2MDownloadItem item) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: ExpressiveInteractiveContainer(
-        borderRadius: 16,
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-            ),
+  // --- 2. Direct Downloads UI ---
+  List<Widget> _buildDirectDownloadsSlivers({
+    required ThemeData theme,
+    required Color mainColor,
+    required double availableWidth,
+    required double horizontalPadding,
+    required List<String> servers,
+    required List<DownloadItem> filteredDirect,
+    required int maxColumns,
+  }) {
+    final radius = RetroPixelThemeExtension.radiusOr(context, 20);
+    final headerOuterAdjust =
+        horizontalPadding > 16 ? horizontalPadding - 16 : 0.0;
+    return [
+      SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: headerOuterAdjust),
+        sliver: SliverToBoxAdapter(
+          child: IranSectionHeader(
+            icon: Icons.dns_rounded,
+            pixelAsset: RetroPixelAssets.folder,
+            title: 'Direct Server Downloads',
+            accentColor: mainColor,
+            count: filteredDirect.length,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Quality Title as Main Title
-              Row(
-                children: [
-                  Icon(Icons.cloud_download_outlined, size: 18, color: mainColor),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      item.title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-
-              // Chips (F2M tag, Dubbed/Subbed/Audio tags, Quality, Encoder, Size)
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  _buildMetaChip(
-                    theme,
-                    'F2M',
-                    theme.colorScheme.surfaceContainerHighest,
-                    theme.colorScheme.onSurfaceVariant,
-                  ),
-                  ...item.extraTags.map((tag) {
-                    Color tagBg = Colors.teal.withValues(alpha: 0.2);
-                    Color tagText = Colors.teal;
-                    if (tag.contains('Dubbed')) {
-                      tagBg = Colors.amber.withValues(alpha: 0.2);
-                      tagText = Colors.amber;
-                    } else if (tag.contains('Sub')) {
-                      tagBg = Colors.blue.withValues(alpha: 0.2);
-                      tagText = Colors.blue;
-                    }
-                    return _buildMetaChip(theme, tag, tagBg, tagText);
-                  }),
-                  if (item.quality.isNotEmpty && item.quality != item.title)
-                    _buildMetaChip(
-                      theme,
-                      item.quality,
-                      Colors.blue.withValues(alpha: 0.2),
-                      Colors.blue,
-                    ),
-                  if (item.encoder.isNotEmpty)
-                    _buildMetaChip(
-                      theme,
-                      item.encoder,
-                      Colors.purple.withValues(alpha: 0.2),
-                      Colors.purple,
-                    ),
-                  if (item.size.isNotEmpty)
-                    _buildMetaChip(
-                      theme,
-                      item.size,
-                      mainColor.withValues(alpha: 0.2),
-                      mainColor,
-                    ),
-                ],
-              ),
-
-              const SizedBox(height: 8),
-
-              // Download links
-              ...item.links.map((link) {
+        ),
+      ),
+      if (servers.length > 1)
+        SliverToBoxAdapter(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding:
+                EdgeInsets.fromLTRB(horizontalPadding, 0, horizontalPadding, 10),
+            child: Row(
+              children: ['All', ...servers].map((server) {
+                final selected = _selectedServer == server;
                 return Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: 36,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: mainColor,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            icon: const Icon(Icons.download_rounded, size: 16),
-                            label: Text(
-                              link.label,
-                              style: const TextStyle(fontSize: 12),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            onPressed: () => _launchUrl(link.url),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        height: 36,
-                        width: 36,
-                        child: IconButton.filledTonal(
-                          padding: EdgeInsets.zero,
-                          iconSize: 16,
-                          tooltip: 'Copy Link',
-                          icon: const Icon(Icons.copy_rounded),
-                          onPressed: () => _copyToClipboard(link.url),
-                        ),
-                      ),
-                    ],
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(server),
+                    selected: selected,
+                    selectedColor: mainColor.withValues(alpha: 0.2),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected
+                          ? mainColor
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(radius),
+                    ),
+                    side: BorderSide(
+                      color: selected
+                          ? mainColor.withValues(alpha: 0.5)
+                          : theme.colorScheme.outlineVariant
+                              .withValues(alpha: 0.35),
+                    ),
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedServer = server;
+                      });
+                    },
                   ),
                 );
-              }),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMetaChip(
-      ThemeData theme, String label, Color bg, Color textCol) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: textCol,
-        ),
-      ),
-    );
-  }
-
-  // --- 2. Direct Downloads UI ---
-  List<Widget> _buildDirectDownloadsSlivers(ThemeData theme, Color mainColor) {
-    return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: mainColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.dns_rounded, color: mainColor, size: 18),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Direct Server Downloads',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: mainColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        sliver: SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final item = _directDownloads[index];
-              return _buildDirectDownloadTile(theme, mainColor, item);
-            },
-            childCount: _directDownloads.length,
-          ),
-        ),
-      ),
-    ];
-  }
-
-  Widget _buildDirectDownloadTile(
-      ThemeData theme, Color mainColor, DownloadItem item) {
-    String quality = '';
-    if (item.fileName.contains('1080p')) {
-      quality = '1080p';
-    } else if (item.fileName.contains('720p')) {
-      quality = '720p';
-    } else if (item.fileName.contains('480p')) {
-      quality = '480p';
-    } else if (item.fileName.contains('2160p') || item.fileName.contains('4K')) {
-      quality = '4K';
-    }
-
-    String codec = '';
-    if (item.fileName.contains('x265') || item.fileName.contains('HEVC')) {
-      codec = 'x265';
-    } else if (item.fileName.contains('x264')) {
-      codec = 'x264';
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: ExpressiveInteractiveContainer(
-        borderRadius: 16,
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+              }).toList(),
             ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.movie_outlined, size: 18, color: mainColor),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      item.fileName,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  _buildMetaChip(
-                    theme,
-                    item.server,
-                    theme.colorScheme.surfaceContainerHighest,
-                    theme.colorScheme.onSurfaceVariant,
-                  ),
-                  if (item.size.isNotEmpty)
-                    _buildMetaChip(
-                      theme,
-                      item.size,
-                      mainColor.withValues(alpha: 0.2),
-                      mainColor,
-                    ),
-                  if (quality.isNotEmpty)
-                    _buildMetaChip(
-                      theme,
-                      quality,
-                      Colors.blue.withValues(alpha: 0.2),
-                      Colors.blue,
-                    ),
-                  if (codec.isNotEmpty)
-                    _buildMetaChip(
-                      theme,
-                      codec,
-                      Colors.purple.withValues(alpha: 0.2),
-                      Colors.purple,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 36,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: mainColor,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        icon: const Icon(Icons.download_rounded, size: 16),
-                        label: const Text('Download', style: TextStyle(fontSize: 12)),
-                        onPressed: () => _launchUrl(item.url),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 36,
-                    width: 36,
-                    child: IconButton.filledTonal(
-                      padding: EdgeInsets.zero,
-                      iconSize: 16,
-                      tooltip: 'Copy Link',
-                      icon: const Icon(Icons.copy_rounded),
-                      onPressed: () => _copyToClipboard(item.url),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
         ),
+      IranResponsiveSliverCardGrid(
+        availableWidth: availableWidth,
+        maxColumns: maxColumns,
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        children: [
+          for (final item in filteredDirect)
+            IranDirectDownloadCard(
+              fileName: item.fileName,
+              server: item.server,
+              size: item.size,
+              qualitySource: item.fileName,
+              mayCensorContent: item.mayCensorContent,
+              accentColor: mainColor,
+              margin: EdgeInsets.zero,
+              onDownload: () => _launchUrl(item.url),
+              onCopy: () => _copyToClipboard(item.url),
+            ),
+        ],
       ),
-    );
+    ];
   }
 
   // --- 3. Watch Options UI ---
-  List<Widget> _buildWatchOptionsSlivers(ThemeData theme, Color mainColor) {
+  List<Widget> _buildWatchOptionsSlivers({
+    required ThemeData theme,
+    required Color mainColor,
+    required double availableWidth,
+    required double horizontalPadding,
+  }) {
     final keys = _watchOptions.keys.toList();
+    final headerOuterAdjust =
+        horizontalPadding > 16 ? horizontalPadding - 16 : 0.0;
 
     return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+      SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: headerOuterAdjust),
+        sliver: SliverToBoxAdapter(
+          child: IranSectionHeader(
+            icon: Icons.play_circle_filled_rounded,
+            pixelAsset: RetroPixelAssets.play,
+            title: 'Streaming Watch Options',
+            accentColor: mainColor,
+            count: keys.length,
+          ),
+        ),
+      ),
+      IranResponsiveSliverCardGrid(
+        availableWidth: availableWidth,
+        maxColumns: 3,
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        children: [
+          for (final key in keys)
+            _buildWatchOptionTile(
+              theme,
+              mainColor,
+              key,
+              _watchOptions[key],
+              margin: EdgeInsets.zero,
+            ),
+        ],
+      ),
+    ];
+  }
+
+  Widget _buildWatchOptionTile(
+    ThemeData theme,
+    Color mainColor,
+    String name,
+    Map<String, dynamic>? optionData, {
+    EdgeInsetsGeometry margin = const EdgeInsets.only(bottom: 8),
+  }) {
+    final colorScheme = theme.colorScheme;
+    final url = optionData?['url']?.toString() ?? '';
+    final hasAds = optionData?['hasAds'] == true;
+    final hasSubs = optionData?['hasSubs'] == true;
+    final radius = RetroPixelThemeExtension.radiusOr(context, 16);
+
+    return Padding(
+      padding: margin,
+      child: ExpressiveInteractiveContainer(
+        borderRadius: radius,
+        onTap: url.isNotEmpty ? () => _launchUrl(url) : null,
+        child: Container(
+          decoration: RetroPixelThemeExtension.adaptiveDecoration(
+            context,
+            fallbackRadius: 16,
+            color: colorScheme.surfaceContainerLow,
+            fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.3),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: mainColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+                  color: mainColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(
+                    RetroPixelThemeExtension.radiusOr(context, 10),
+                  ),
                 ),
-                child: Icon(Icons.play_circle_filled_rounded,
-                    color: mainColor, size: 18),
+                child: Icon(Icons.play_arrow_rounded, color: mainColor, size: 18),
               ),
-              const SizedBox(width: 8),
-              Text(
-                'Streaming Watch Options',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: mainColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        sliver: SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final key = keys[index];
-              final optionData = _watchOptions[key];
-              return _buildWatchOptionTile(theme, mainColor, key, optionData);
-            },
-            childCount: keys.length,
-          ),
-        ),
-      ),
-    ];
-  }
-
-  Widget _buildWatchOptionTile(ThemeData theme, Color mainColor, String name,
-      Map<String, dynamic>? optionData) {
-    final url = optionData?['url']?.toString() ?? '';
-    final hasAds = optionData?['hasAds'] == true;
-    final hasSubs = optionData?['hasSubs'] == true;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: ExpressiveInteractiveContainer(
-        borderRadius: 14,
-        onTap: url.isNotEmpty ? () => _launchUrl(url) : null,
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-            ),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              Icon(Icons.play_arrow_rounded, color: mainColor, size: 20),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   name,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface,
                   ),
                 ),
               ),
               if (hasAds)
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: _buildMetaChip(
-                    theme,
-                    'Ads',
-                    theme.colorScheme.errorContainer,
-                    theme.colorScheme.onErrorContainer,
+                  child: IranMetaChip(
+                    label: 'Ads',
+                    backgroundColor: colorScheme.errorContainer,
+                    textColor: colorScheme.onErrorContainer,
                   ),
                 ),
               if (hasSubs)
-                _buildMetaChip(
-                  theme,
-                  'Subs',
-                  mainColor.withValues(alpha: 0.2),
-                  mainColor,
+                IranMetaChip(
+                  label: 'Subs',
+                  backgroundColor: mainColor.withValues(alpha: 0.16),
+                  textColor: mainColor,
                 ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Icon(
                 Icons.open_in_new_rounded,
                 size: 16,
-                color: theme.colorScheme.onSurfaceVariant,
+                color: colorScheme.onSurfaceVariant,
               ),
             ],
           ),

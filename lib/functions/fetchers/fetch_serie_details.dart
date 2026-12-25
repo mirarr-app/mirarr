@@ -3,23 +3,25 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:Mirarr/services/api_client.dart';
 import 'dart:convert';
 
-final apiKey = dotenv.env['TMDB_API_KEY'];
+String? get _apiKey => dotenv.env['TMDB_API_KEY'];
 
 Future<Map<String, dynamic>> fetchSerieDetails(
   int serieId,
   String region, {
   String? sessionId,
   List<String> appendToResponse = const [],
+  ApiClient? client,
 }) async {
   final baseUrl = getBaseUrl(region);
+  final activeClient = client ?? apiClient;
   try {
     final queryParameters = <String, String>{
-      'api_key': apiKey ?? '',
+      'api_key': _apiKey ?? '',
       if (appendToResponse.isNotEmpty)
         'append_to_response': appendToResponse.join(','),
       if (sessionId != null) 'session_id': sessionId,
     };
-    final response = await apiClient.get(
+    final response = await activeClient.get(
       Uri.parse('${baseUrl}tv/$serieId').replace(
         queryParameters: queryParameters,
       ),
