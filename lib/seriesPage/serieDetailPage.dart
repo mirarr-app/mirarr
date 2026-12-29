@@ -17,9 +17,11 @@ import 'package:Mirarr/moviesPage/UI/movie_action_buttons.dart';
 import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/retro_pixel_widgets.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:Mirarr/moviesPage/functions/f2m_parser.dart';
+import 'package:Mirarr/moviesPage/functions/moviejavan_service.dart';
 import 'package:Mirarr/seriesPage/UI/iran_series_f2m_page.dart';
 import 'package:Mirarr/widgets/expressive_page_route.dart';
 import 'package:Mirarr/widgets/m3_expressive_rating_bar.dart';
@@ -92,6 +94,11 @@ class _SerieDetailPageState extends State<SerieDetailPage> {
   final hasF2MResults = ValueNotifier<bool>(false);
   final isCheckingF2M = ValueNotifier<bool>(false);
 
+  // MovieJavan Iran background check variables (native only, non-blocking)
+  final movieJavanSeasons = ValueNotifier<List<MovieJavanSeason>>([]);
+  final hasMovieJavanResults = ValueNotifier<bool>(false);
+  final isCheckingMovieJavan = ValueNotifier<bool>(false);
+
   // Key to force refresh of ShowWatchToggle
   final GlobalKey<_ShowWatchToggleState> _showWatchToggleKey = GlobalKey<_ShowWatchToggleState>();
 
@@ -114,6 +121,9 @@ class _SerieDetailPageState extends State<SerieDetailPage> {
     f2mGroups.dispose();
     hasF2MResults.dispose();
     isCheckingF2M.dispose();
+    movieJavanSeasons.dispose();
+    hasMovieJavanResults.dispose();
+    isCheckingMovieJavan.dispose();
     super.dispose();
   }
 
@@ -132,6 +142,34 @@ class _SerieDetailPageState extends State<SerieDetailPage> {
       f2mGroups.value = [];
       hasF2MResults.value = false;
       isCheckingF2M.value = false;
+    }
+  }
+
+  Future<void> _checkMovieJavan(
+    String title,
+    String id,
+    String year, {
+    String? alternateTitle,
+  }) async {
+    if (kIsWeb || isCheckingMovieJavan.value) return;
+    isCheckingMovieJavan.value = true;
+
+    try {
+      final seasons = await fetchMovieJavanSeriesDownloads(
+        title: title,
+        year: year,
+        imdbId: id,
+        alternateTitle: alternateTitle,
+      );
+      if (!mounted) return;
+      movieJavanSeasons.value = seasons;
+      hasMovieJavanResults.value = seasons.isNotEmpty;
+      isCheckingMovieJavan.value = false;
+    } catch (_) {
+      if (!mounted) return;
+      movieJavanSeasons.value = [];
+      hasMovieJavanResults.value = false;
+      isCheckingMovieJavan.value = false;
     }
   }
 
@@ -211,6 +249,23 @@ class _SerieDetailPageState extends State<SerieDetailPage> {
       if (fetchedImdbId != null) {
         if (region == 'iran') {
           _checkF2M(fetchedImdbId, region);
+          if (!kIsWeb) {
+            final originalName = responseData['original_name']?.toString().trim();
+            final releaseYear =
+                (responseData['first_air_date']?.toString() ?? '')
+                    .split('-')
+                    .first;
+            _checkMovieJavan(
+              widget.serieName,
+              fetchedImdbId,
+              releaseYear,
+              alternateTitle: (originalName != null &&
+                      originalName.isNotEmpty &&
+                      originalName != widget.serieName)
+                  ? originalName
+                  : null,
+            );
+          }
         }
         await getSerieRatings(
             fetchedImdbId, updateImdbRating, updateRottenTomatoesRating);

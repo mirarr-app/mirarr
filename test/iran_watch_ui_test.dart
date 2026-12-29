@@ -3,6 +3,7 @@ library;
 
 import 'package:Mirarr/moviesPage/UI/iran_movie_watch_page.dart';
 import 'package:Mirarr/moviesPage/functions/f2m_parser.dart';
+import 'package:Mirarr/moviesPage/functions/moviejavan_service.dart';
 import 'package:Mirarr/moviesPage/functions/watch_links.dart';
 import 'package:Mirarr/seriesPage/UI/iran_series_f2m_page.dart';
 import 'package:Mirarr/widgets/iran_watch_components.dart';
@@ -148,6 +149,14 @@ void main() {
                 server: 'Tokyo',
               ),
             ],
+            movieJavanLoader: (_, __, ___) async => const [
+              MovieJavanMovieLink(
+                quality: '1080p',
+                hint: 'Persian Dubbed',
+                url: 'https://mj.test/1080',
+                size: '1.80 GB',
+              ),
+            ],
             watchOptionsLoader: () async => {
               'VidSrc': {'url': 'https://vidsrc.test/{movieId}', 'hasSubs': true},
             },
@@ -158,11 +167,25 @@ void main() {
 
       expect(find.text('F2M Downloads'), findsOneWidget);
       expect(find.text('Direct Server Downloads'), findsOneWidget);
+      expect(find.text('MovieJavan Downloads'), findsOneWidget);
 
       expect(find.text('Interstellar.2014.1080p.mkv'), findsOneWidget);
       expect(find.text('Interstellar.2014.720p.mkv'), findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.text('Interstellar (1080p - Persian Dubbed)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Interstellar (1080p - Persian Dubbed)'), findsOneWidget);
+      expect(find.text('1.80 GB'), findsOneWidget);
+
       // Filter to Tokyo server only.
+      await tester.scrollUntilVisible(
+        find.widgetWithText(ChoiceChip, 'Tokyo'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.widgetWithText(ChoiceChip, 'Tokyo'));
       await tester.pumpAndSettle();
 
@@ -189,6 +212,7 @@ void main() {
             imdbId: 'tt0000001',
             f2mLoader: (_) async => const [],
             directLoader: (_, __, ___) async => const [],
+            movieJavanLoader: (_, __, ___) async => const [],
             watchOptionsLoader: () async => const {},
           ),
         ),
@@ -373,6 +397,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('S02 1080p'), findsOneWidget);
     });
+    testWidgets('shows MovieJavan seasons even when F2M is empty',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: IranSeriesF2MPage(
+            serieId: 200,
+            serieName: 'Severance',
+            imdbId: 'tt11280740',
+            releaseYear: '2022',
+            f2mGroups: const [],
+            f2mLoader: (_) async => const [],
+            movieJavanLoader: (_, __, ___) async => const [
+              MovieJavanSeason(
+                name: 'Season 1',
+                seasonNumber: 1,
+                episodes: [
+                  MovieJavanEpisode(
+                    name: 'Episode 1',
+                    order: 1,
+                    url: 'https://mj.test/s1e1.mp4',
+                    size: '512 MB',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('MovieJavan Downloads'), findsOneWidget);
+      expect(find.text('Episode 1'), findsOneWidget);
+      expect(find.text('512 MB'), findsOneWidget);
+      expect(find.text('No F2M Downloads Available'), findsNothing);
+    });
   });
 
   group('IranMovieWatchPage desktop 16:9 layout', () {
@@ -405,6 +464,7 @@ void main() {
                 server: 'Tokyo',
               ),
             ],
+            movieJavanLoader: (_, __, ___) async => const [],
             watchOptionsLoader: () async => {
               'VidSrc': {'url': 'https://vidsrc.test/{movieId}', 'hasSubs': true},
             },

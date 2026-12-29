@@ -1,5 +1,6 @@
 import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/functions/show_error_dialog.dart';
+import 'package:Mirarr/moviesPage/functions/moviejavan_service.dart';
 import 'package:Mirarr/seriesPage/checkers/custom_tmdb_ids_effects_series.dart';
 import 'package:Mirarr/widgets/custom_divider.dart';
 import 'package:Mirarr/widgets/iran_watch_components.dart';
@@ -189,7 +190,8 @@ Future<List<SeriesDownloadItem>> fetchAllIranSeriesDownloadLinks(
 }
 
 void showWatchOptions(BuildContext context, int serieId, int seasonNumber,
-    int episodeNumber, String imdbId) async {
+    int episodeNumber, String imdbId,
+    {String? serieName, String? year}) async {
   Map<String, Map<String, dynamic>> optionUrls = await fetchTvSources();
 
   optionUrls = optionUrls.map((key, value) {
@@ -220,6 +222,8 @@ void showWatchOptions(BuildContext context, int serieId, int seasonNumber,
         seasonNumber: seasonNumber,
         episodeNumber: episodeNumber,
         imdbId: imdbId,
+        serieName: serieName,
+        year: year,
         mainColor: mainColor,
         region: region,
         options: options,
@@ -234,6 +238,8 @@ class _WatchOptionsContent extends StatefulWidget {
   final int seasonNumber;
   final int episodeNumber;
   final String imdbId;
+  final String? serieName;
+  final String? year;
   final Color mainColor;
   final String region;
   final List<String> options;
@@ -244,6 +250,8 @@ class _WatchOptionsContent extends StatefulWidget {
     required this.seasonNumber,
     required this.episodeNumber,
     required this.imdbId,
+    this.serieName,
+    this.year,
     required this.mainColor,
     required this.region,
     required this.options,
@@ -260,11 +268,17 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
   bool iranDownloadsLoaded = false;
   String? iranDownloadsError;
 
+  List<SeriesDownloadItem> movieJavanDownloads = [];
+  bool isLoadingMovieJavan = false;
+
   @override
   void initState() {
     super.initState();
     if (widget.region == 'iran' && !kIsWeb) {
       _loadIranDownloads();
+      if (widget.serieName != null && widget.serieName!.trim().isNotEmpty) {
+        _loadMovieJavanDownloads();
+      }
     }
   }
 
@@ -293,6 +307,46 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
           iranDownloadsError = 'Failed to load downloads';
           isLoadingIranDownloads = false;
           iranDownloadsLoaded = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadMovieJavanDownloads() async {
+    setState(() {
+      isLoadingMovieJavan = true;
+    });
+
+    try {
+      final seasons = await fetchMovieJavanSeriesDownloads(
+        title: widget.serieName!.trim(),
+        year: widget.year ?? '',
+        imdbId: widget.imdbId,
+      );
+      final ep = findMovieJavanEpisode(
+        seasons,
+        widget.seasonNumber,
+        widget.episodeNumber,
+      );
+      if (!mounted) return;
+      setState(() {
+        movieJavanDownloads = ep == null
+            ? const []
+            : [
+                SeriesDownloadItem(
+                  fileName: ep.name,
+                  url: ep.url,
+                  quality: ep.size.isNotEmpty ? ep.size : 'Direct Link',
+                  server: 'MovieJavan',
+                ),
+              ];
+        isLoadingMovieJavan = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          movieJavanDownloads = const [];
+          isLoadingMovieJavan = false;
         });
       }
     }
@@ -470,7 +524,8 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          if (!kIsWeb && isLoadingIranDownloads)
+                          if (!kIsWeb &&
+                              (isLoadingIranDownloads || isLoadingMovieJavan))
                             Padding(
                               padding: const EdgeInsets.only(left: 10),
                               child: SizedBox(
@@ -511,8 +566,10 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
                           ),
                         ),
                       if (iranDownloadsLoaded &&
+                          !isLoadingMovieJavan &&
                           iranDownloadsError == null &&
-                          iranDownloads.isEmpty)
+                          iranDownloads.isEmpty &&
+                          movieJavanDownloads.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text(
@@ -530,6 +587,12 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
                           child: _buildDownloadItemTile(item),
                         ),
                       ),
+                      ...movieJavanDownloads.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: _buildDownloadItemTile(item),
+                        ),
+                      ),
                     ],
                   ],
                 ],
@@ -542,10 +605,12 @@ class _WatchOptionsContentState extends State<_WatchOptionsContent> {
   }
 
   Widget _buildDownloadItemTile(SeriesDownloadItem item) {
-    // Extract size info (after the /)
+    // Extract size info (after the / when present, or the whole string for MovieJavan)
     String size = '';
     if (item.quality.contains('/')) {
       size = item.quality.split('/').last.trim();
+    } else if (item.server == 'MovieJavan' && item.quality != 'Direct Link') {
+      size = item.quality;
     }
 
     return IranDirectDownloadCard(

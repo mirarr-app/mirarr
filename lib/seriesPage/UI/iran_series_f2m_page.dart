@@ -1,9 +1,11 @@
 import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/moviesPage/functions/f2m_parser.dart';
+import 'package:Mirarr/moviesPage/functions/moviejavan_service.dart';
 import 'package:Mirarr/seriesPage/checkers/custom_tmdb_ids_effects_series.dart';
 import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/iran_watch_components.dart';
 import 'package:Mirarr/widgets/m3_expressive_spinner.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -13,16 +15,25 @@ class IranSeriesF2MPage extends StatefulWidget {
   final int serieId;
   final String serieName;
   final String imdbId;
+  final String? releaseYear;
   final List<F2MSeasonGroup> f2mGroups;
+  final List<MovieJavanSeason> movieJavanSeasons;
+  final bool loadMovieJavanOnInit;
   final Future<List<F2MSeasonGroup>> Function(String imdbId)? f2mLoader;
+  final Future<List<MovieJavanSeason>> Function(
+      String title, String year, String imdbId)? movieJavanLoader;
 
   const IranSeriesF2MPage({
     super.key,
     required this.serieId,
     required this.serieName,
     required this.imdbId,
+    this.releaseYear,
     required this.f2mGroups,
+    this.movieJavanSeasons = const [],
+    this.loadMovieJavanOnInit = false,
     this.f2mLoader,
+    this.movieJavanLoader,
   });
 
   @override
@@ -31,15 +42,27 @@ class IranSeriesF2MPage extends StatefulWidget {
 
 class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
   late List<F2MSeasonGroup> _groups;
+  late List<MovieJavanSeason> _movieJavanSeasons;
   bool _isLoading = false;
+  bool _isLoadingMovieJavan = false;
   String _selectedSeasonFilter = 'All';
+
+  bool get _shouldLoadMovieJavan => !kIsWeb || widget.movieJavanLoader != null;
 
   @override
   void initState() {
     super.initState();
     _groups = widget.f2mGroups;
+    _movieJavanSeasons = widget.movieJavanSeasons;
     if (_groups.isEmpty) {
       _refreshF2M();
+    }
+    if (_shouldLoadMovieJavan &&
+        _movieJavanSeasons.isEmpty &&
+        (widget.movieJavanLoader != null ||
+            widget.loadMovieJavanOnInit ||
+            widget.f2mGroups.isEmpty)) {
+      _refreshMovieJavan();
     }
   }
 
@@ -49,6 +72,13 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
     } catch (_) {
       return 'iran';
     }
+  }
+
+  Future<void> _refreshAll() async {
+    await Future.wait([
+      _refreshF2M(),
+      if (_shouldLoadMovieJavan) _refreshMovieJavan(),
+    ]);
   }
 
   Future<void> _refreshF2M() async {
@@ -70,6 +100,40 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
       if (mounted) {
         setState(() {
           _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _refreshMovieJavan() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingMovieJavan = true;
+      });
+    }
+    try {
+      final year = widget.releaseYear ?? '';
+      final fetched = widget.movieJavanLoader != null
+          ? await widget.movieJavanLoader!(
+              widget.serieName,
+              year,
+              widget.imdbId,
+            )
+          : await fetchMovieJavanSeriesDownloads(
+              title: widget.serieName,
+              year: year,
+              imdbId: widget.imdbId,
+            );
+      if (mounted) {
+        setState(() {
+          _movieJavanSeasons = fetched;
+          _isLoadingMovieJavan = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingMovieJavan = false;
         });
       }
     }
@@ -120,12 +184,28 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
             (seasonCounts[group.seasonName] ?? 0) + group.items.length;
       }
     }
+    for (final season in _movieJavanSeasons) {
+      if (season.name.isNotEmpty) {
+        if (!availableSeasons.contains(season.name)) {
+          availableSeasons.add(season.name);
+        }
+        seasonCounts[season.name] =
+            (seasonCounts[season.name] ?? 0) + season.episodes.length;
+      }
+    }
     final totalOptionsCount =
-        _groups.fold<int>(0, (sum, group) => sum + group.items.length);
+        _groups.fold<int>(0, (sum, group) => sum + group.items.length) +
+            _movieJavanSeasons.fold<int>(
+                0, (sum, season) => sum + season.episodes.length);
 
     final filteredGroups = _groups.where((group) {
       if (_selectedSeasonFilter == 'All') return true;
       return group.seasonName == _selectedSeasonFilter;
+    }).toList();
+
+    final filteredMovieJavanSeasons = _movieJavanSeasons.where((season) {
+      if (_selectedSeasonFilter == 'All') return true;
+      return season.name == _selectedSeasonFilter;
     }).toList();
 
     return Scaffold(
@@ -170,7 +250,7 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
         actions: [
           IconButton(
             tooltip: 'Refresh Downloads',
-            onPressed: _refreshF2M,
+            onPressed: _refreshAll,
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
@@ -179,10 +259,12 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
         builder: (context, constraints) {
           final width = constraints.maxWidth;
 
-          if (_isLoading) {
+          if (_groups.isEmpty &&
+              _movieJavanSeasons.isEmpty &&
+              (_isLoading || _isLoadingMovieJavan)) {
             return const Center(child: M3ExpressiveSpinner());
           }
-          if (_groups.isEmpty) {
+          if (_groups.isEmpty && _movieJavanSeasons.isEmpty) {
             return _buildEmptyState(theme, colorScheme, mainColor);
           }
 
@@ -210,7 +292,7 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
                   const SizedBox(width: 20),
                   Expanded(
                     child: RefreshIndicator(
-                      onRefresh: _refreshF2M,
+                      onRefresh: _refreshAll,
                       child: ListView(
                         physics: const AlwaysScrollableScrollPhysics(
                           parent: BouncingScrollPhysics(),
@@ -229,6 +311,13 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
                               onLaunchUrl: _launchUrl,
                               onCopyUrl: _copyToClipboard,
                             ),
+                          ..._buildMovieJavanSectionWidgets(
+                            theme: theme,
+                            mainColor: mainColor,
+                            seasons: filteredMovieJavanSeasons,
+                            horizontalPadding: 0,
+                            initiallyExpandFirst: true,
+                          ),
                           const SizedBox(
                               key: ValueKey('bottom_spacing'), height: 24),
                         ],
@@ -244,7 +333,7 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
           final isTablet = width >= 700;
 
           return RefreshIndicator(
-            onRefresh: _refreshF2M,
+            onRefresh: _refreshAll,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
@@ -279,6 +368,13 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
                     onLaunchUrl: _launchUrl,
                     onCopyUrl: _copyToClipboard,
                   ),
+                ..._buildMovieJavanSectionWidgets(
+                  theme: theme,
+                  mainColor: mainColor,
+                  seasons: filteredMovieJavanSeasons,
+                  horizontalPadding: horizontalPadding,
+                  initiallyExpandFirst: isTablet || filteredGroups.isEmpty,
+                ),
                 const SizedBox(key: ValueKey('bottom_spacing'), height: 24),
               ],
             ),
@@ -286,6 +382,56 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
         },
       ),
     );
+  }
+
+  List<Widget> _buildMovieJavanSectionWidgets({
+    required ThemeData theme,
+    required Color mainColor,
+    required List<MovieJavanSeason> seasons,
+    required double horizontalPadding,
+    required bool initiallyExpandFirst,
+  }) {
+    if (!_isLoadingMovieJavan && seasons.isEmpty) return const [];
+    final totalEpisodes =
+        seasons.fold<int>(0, (sum, season) => sum + season.episodes.length);
+    return [
+      Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPadding > 16 ? horizontalPadding - 16 : 0,
+        ),
+        child: IranSectionHeader(
+          icon: Icons.bolt_rounded,
+          pixelAsset: RetroPixelAssets.download,
+          title: 'MovieJavan Downloads',
+          accentColor: mainColor,
+          count: _isLoadingMovieJavan ? null : totalEpisodes,
+          isLoading: _isLoadingMovieJavan,
+        ),
+      ),
+      if (!_isLoadingMovieJavan && seasons.isNotEmpty)
+        Padding(
+          padding:
+              EdgeInsets.fromLTRB(horizontalPadding, 0, horizontalPadding, 6),
+          child: Text(
+            'Temporary direct links — refresh if expired.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      for (var i = 0; i < seasons.length; i++)
+        _MovieJavanSeasonCard(
+          key: ObjectKey(seasons[i]),
+          season: seasons[i],
+          theme: theme,
+          mainColor: mainColor,
+          initiallyExpanded:
+              seasons.length == 1 || (initiallyExpandFirst && i == 0),
+          horizontalPadding: horizontalPadding,
+          onLaunchUrl: _launchUrl,
+          onCopyUrl: _copyToClipboard,
+        ),
+    ];
   }
 
   Widget _buildEmptyState(
@@ -325,7 +471,7 @@ class _IranSeriesF2MPageState extends State<IranSeriesF2MPage> {
             ),
             const SizedBox(height: 18),
             FilledButton.tonalIcon(
-              onPressed: _refreshF2M,
+              onPressed: _refreshAll,
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Try Again'),
             ),
@@ -708,6 +854,162 @@ class _SeasonDropdownCardState extends State<_SeasonDropdownCard> {
                         margin: EdgeInsets.zero,
                         onLaunchUrl: widget.onLaunchUrl,
                         onCopyUrl: widget.onCopyUrl,
+                      ),
+                  ],
+                ),
+              ),
+              crossFadeState: _isExpanded
+                  ? CrossFadeState.showSecond
+                  : CrossFadeState.showFirst,
+              duration: const Duration(milliseconds: 250),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MovieJavanSeasonCard extends StatefulWidget {
+  final MovieJavanSeason season;
+  final ThemeData theme;
+  final Color mainColor;
+  final bool initiallyExpanded;
+  final double horizontalPadding;
+  final Future<void> Function(String url) onLaunchUrl;
+  final Future<void> Function(String url) onCopyUrl;
+
+  const _MovieJavanSeasonCard({
+    super.key,
+    required this.season,
+    required this.theme,
+    required this.mainColor,
+    required this.initiallyExpanded,
+    required this.horizontalPadding,
+    required this.onLaunchUrl,
+    required this.onCopyUrl,
+  });
+
+  @override
+  State<_MovieJavanSeasonCard> createState() => _MovieJavanSeasonCardState();
+}
+
+class _MovieJavanSeasonCardState extends State<_MovieJavanSeasonCard> {
+  late bool _isExpanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _isExpanded = widget.initiallyExpanded;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final season = widget.season;
+    final theme = widget.theme;
+    final colorScheme = theme.colorScheme;
+    final mainColor = widget.mainColor;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.horizontalPadding,
+        vertical: 6,
+      ),
+      child: Container(
+        decoration: RetroPixelThemeExtension.adaptiveDecoration(
+          context,
+          fallbackRadius: 18,
+          color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.45),
+          fallbackBorderColor: colorScheme.outlineVariant.withValues(alpha: 0.3),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            InkWell(
+              onTap: () {
+                setState(() {
+                  _isExpanded = !_isExpanded;
+                });
+              },
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: mainColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(
+                          RetroPixelThemeExtension.radiusOr(context, 10),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.video_library_rounded,
+                        color: mainColor,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            season.name.isNotEmpty ? season.name : 'Season',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${season.episodes.length} ${season.episodes.length == 1 ? 'episode' : 'episodes'}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        shape: BoxShape.circle,
+                      ),
+                      child: AnimatedRotation(
+                        turns: _isExpanded ? 0.5 : 0.0,
+                        duration: const Duration(milliseconds: 250),
+                        child: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            AnimatedCrossFade(
+              firstChild: const SizedBox(width: double.infinity),
+              secondChild: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: IranResponsiveCardGrid(
+                  maxColumns: 3,
+                  spacing: 10,
+                  children: [
+                    for (final ep in season.episodes)
+                      IranDirectDownloadCard(
+                        fileName: ep.name,
+                        server: 'MovieJavan',
+                        size: ep.size,
+                        qualitySource: ep.name,
+                        accentColor: mainColor,
+                        fallbackIcon: Icons.tv_rounded,
+                        margin: EdgeInsets.zero,
+                        onDownload: () => widget.onLaunchUrl(ep.url),
+                        onCopy: () => widget.onCopyUrl(ep.url),
                       ),
                   ],
                 ),

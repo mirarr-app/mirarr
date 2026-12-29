@@ -840,13 +840,17 @@ class _SerieDetailPageMobile extends StatelessWidget {
                   const SizedBox(height: 20),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: state.hasF2MResults,
-                      builder: (context, hasF2MResults, _) {
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([
+                        state.hasF2MResults,
+                        state.hasMovieJavanResults,
+                      ]),
+                      builder: (context, _) {
                         final region =
                             Provider.of<RegionProvider>(context).currentRegion;
-                        final showF2MDownload =
-                            region == 'iran' && hasF2MResults;
+                        final showDownload = region == 'iran' &&
+                            (state.hasF2MResults.value ||
+                                state.hasMovieJavanResults.value);
 
                         final detailsBtn = FilledButton.icon(
                           icon: const RetroAdaptiveIcon(
@@ -879,7 +883,7 @@ class _SerieDetailPageMobile extends StatelessWidget {
                           ),
                         );
 
-                        if (!showF2MDownload) {
+                        if (!showDownload) {
                           return SizedBox(
                             width: double.infinity,
                             height: 56,
@@ -913,7 +917,14 @@ class _SerieDetailPageMobile extends StatelessWidget {
                                   serieId: widget.serieId,
                                   serieName: widget.serieName,
                                   imdbId: imdbId!,
+                                  releaseYear: (state.releaseDate ?? '')
+                                      .split('-')
+                                      .first,
                                   f2mGroups: state.f2mGroups.value,
+                                  movieJavanSeasons:
+                                      state.movieJavanSeasons.value,
+                                  loadMovieJavanOnInit: !kIsWeb &&
+                                      state.movieJavanSeasons.value.isEmpty,
                                 ),
                               ),
                             );

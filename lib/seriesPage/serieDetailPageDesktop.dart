@@ -258,13 +258,17 @@ class _SerieDetailPageDesktop extends StatelessWidget {
                                         ],
                                       ),
                                       const SizedBox(height: 20),
-                                      ValueListenableBuilder<bool>(
-                                        valueListenable: state.hasF2MResults,
-                                        builder: (context, hasF2MResults, _) {
+                                      ListenableBuilder(
+                                        listenable: Listenable.merge([
+                                          state.hasF2MResults,
+                                          state.hasMovieJavanResults,
+                                        ]),
+                                        builder: (context, _) {
                                           final region =
                                               Provider.of<RegionProvider>(context).currentRegion;
-                                          final showF2MDownload =
-                                              region == 'iran' && hasF2MResults;
+                                          final showDownload = region == 'iran' &&
+                                              (state.hasF2MResults.value ||
+                                                  state.hasMovieJavanResults.value);
 
                                           final detailsBtn = _buildPrimaryButton(
                                             context: context,
@@ -287,7 +291,7 @@ class _SerieDetailPageDesktop extends StatelessWidget {
                                             ),
                                           );
 
-                                          if (!showF2MDownload) return detailsBtn;
+                                          if (!showDownload) return detailsBtn;
 
                                           return Wrap(
                                             spacing: 16,
@@ -308,7 +312,14 @@ class _SerieDetailPageDesktop extends StatelessWidget {
                                                         serieId: widget.serieId,
                                                         serieName: widget.serieName,
                                                         imdbId: imdbId!,
+                                                        releaseYear: (state.releaseDate ?? '')
+                                                            .split('-')
+                                                            .first,
                                                         f2mGroups: state.f2mGroups.value,
+                                                        movieJavanSeasons:
+                                                            state.movieJavanSeasons.value,
+                                                        loadMovieJavanOnInit: !kIsWeb &&
+                                                            state.movieJavanSeasons.value.isEmpty,
                                                       ),
                                                     ),
                                                   );
