@@ -922,6 +922,7 @@ class _EpisodeDetailsSheetState extends State<_EpisodeDetailsSheet> {
             widget.seasonNumber,
             widget.episodeNumber,
             widget.imdbId,
+            serieName: widget.serieName,
           ),
           child: Text(
             'Watch',

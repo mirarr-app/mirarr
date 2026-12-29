@@ -1,10 +1,12 @@
 import 'package:Mirarr/functions/regionprovider_class.dart';
 import 'package:Mirarr/moviesPage/checkers/custom_tmdb_ids_effects.dart';
 import 'package:Mirarr/moviesPage/functions/f2m_parser.dart';
+import 'package:Mirarr/moviesPage/functions/moviejavan_service.dart';
 import 'package:Mirarr/moviesPage/functions/watch_links.dart';
 import 'package:Mirarr/utils/retro_pixel_theme.dart';
 import 'package:Mirarr/widgets/expressive_interactive_container.dart';
 import 'package:Mirarr/widgets/iran_watch_components.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +20,8 @@ class IranMovieWatchPage extends StatefulWidget {
   final Future<List<F2MSeasonGroup>> Function(String imdbId)? f2mLoader;
   final Future<List<DownloadItem>> Function(
       String title, String year, String imdbIdWithoutTT)? directLoader;
+  final Future<List<MovieJavanMovieLink>> Function(
+      String title, String year, String imdbId)? movieJavanLoader;
   final Future<Map<String, Map<String, dynamic>>> Function()? watchOptionsLoader;
 
   const IranMovieWatchPage({
@@ -28,6 +32,7 @@ class IranMovieWatchPage extends StatefulWidget {
     required this.imdbId,
     this.f2mLoader,
     this.directLoader,
+    this.movieJavanLoader,
     this.watchOptionsLoader,
   });
 
@@ -45,13 +50,20 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
   bool _isLoadingDirect = true;
   String _selectedServer = 'All';
 
-  // 3. GitHub Watch Options (Priority 3)
+  // 3. MovieJavan Direct Links (native only, non-blocking)
+  List<MovieJavanMovieLink> _movieJavanLinks = [];
+  bool _isLoadingMovieJavan = false;
+
+  // 4. GitHub Watch Options (Priority 4)
   Map<String, Map<String, dynamic>> _watchOptions = {};
   bool _isLoadingWatchOptions = true;
+
+  bool get _shouldLoadMovieJavan => !kIsWeb || widget.movieJavanLoader != null;
 
   @override
   void initState() {
     super.initState();
+    _isLoadingMovieJavan = _shouldLoadMovieJavan;
     _loadAllSources();
   }
 
@@ -59,6 +71,7 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
     await Future.wait([
       _loadF2M(),
       _loadDirectDownloads(),
+      if (_shouldLoadMovieJavan) _loadMovieJavan(),
       _loadWatchOptions(),
     ]);
   }
@@ -68,6 +81,7 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
       setState(() {
         _isLoadingF2M = true;
         _isLoadingDirect = true;
+        _isLoadingMovieJavan = _shouldLoadMovieJavan;
         _isLoadingWatchOptions = true;
       });
     }
@@ -136,6 +150,36 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
     }
   }
 
+  Future<void> _loadMovieJavan() async {
+    try {
+      final year = widget.releaseDate.split('-')[0];
+      final links = widget.movieJavanLoader != null
+          ? await widget.movieJavanLoader!(
+              widget.movieTitle,
+              year,
+              widget.imdbId,
+            )
+          : await fetchMovieJavanMovieDownloads(
+              title: widget.movieTitle,
+              year: year,
+              imdbId: widget.imdbId,
+            );
+      if (mounted) {
+        setState(() {
+          _movieJavanLinks = links;
+          _isLoadingMovieJavan = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _movieJavanLinks = [];
+          _isLoadingMovieJavan = false;
+        });
+      }
+    }
+  }
+
   Future<void> _loadWatchOptions() async {
     try {
       final loader = widget.watchOptionsLoader ?? fetchSources;
@@ -196,16 +240,23 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final mainColor = getMovieColor(context, widget.movieId);
-    final isDoneLoadingAll =
-        !_isLoadingF2M && !_isLoadingDirect && !_isLoadingWatchOptions;
+    final isDoneLoadingAll = !_isLoadingF2M &&
+        !_isLoadingDirect &&
+        !_isLoadingMovieJavan &&
+        !_isLoadingWatchOptions;
 
     final hasF2M = _f2mGroups.isNotEmpty;
     final hasDirect = _directDownloads.isNotEmpty;
+    final hasMovieJavan = _movieJavanLinks.isNotEmpty;
     final hasWatch = _watchOptions.isNotEmpty;
-    final hasDownloadsSection =
-        _isLoadingF2M || hasF2M || _isLoadingDirect || hasDirect;
+    final hasDownloadsSection = _isLoadingF2M ||
+        hasF2M ||
+        _isLoadingDirect ||
+        hasDirect ||
+        _isLoadingMovieJavan ||
+        hasMovieJavan;
     final hasWatchSection = _isLoadingWatchOptions || hasWatch;
-    final hasAnyContent = hasF2M || hasDirect || hasWatch;
+    final hasAnyContent = hasF2M || hasDirect || hasMovieJavan || hasWatch;
 
     final servers = <String>{
       for (final d in _directDownloads)
@@ -544,6 +595,83 @@ class _IranMovieWatchPageState extends State<IranMovieWatchPage> {
           filteredDirect: filteredDirect,
           maxColumns: maxColumns,
         ),
+      if (_isLoadingMovieJavan)
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: headerOuterAdjust),
+          sliver: SliverToBoxAdapter(
+            child: IranSectionHeader(
+              icon: Icons.bolt_rounded,
+              pixelAsset: RetroPixelAssets.download,
+              title: 'MovieJavan Downloads',
+              accentColor: mainColor,
+              isLoading: true,
+            ),
+          ),
+        )
+      else if (_movieJavanLinks.isNotEmpty)
+        ..._buildMovieJavanSlivers(
+          theme: theme,
+          mainColor: mainColor,
+          availableWidth: availableWidth,
+          horizontalPadding: horizontalPadding,
+          maxColumns: maxColumns,
+        ),
+    ];
+  }
+
+  // --- MovieJavan Direct Links UI ---
+  List<Widget> _buildMovieJavanSlivers({
+    required ThemeData theme,
+    required Color mainColor,
+    required double availableWidth,
+    required double horizontalPadding,
+    required int maxColumns,
+  }) {
+    final headerOuterAdjust =
+        horizontalPadding > 16 ? horizontalPadding - 16 : 0.0;
+    return [
+      SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: headerOuterAdjust),
+        sliver: SliverToBoxAdapter(
+          child: IranSectionHeader(
+            icon: Icons.bolt_rounded,
+            pixelAsset: RetroPixelAssets.download,
+            title: 'MovieJavan Downloads',
+            accentColor: mainColor,
+            count: _movieJavanLinks.length,
+          ),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding:
+              EdgeInsets.fromLTRB(horizontalPadding, 0, horizontalPadding, 8),
+          child: Text(
+            'Temporary direct links — refresh if expired.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+      IranResponsiveSliverCardGrid(
+        availableWidth: availableWidth,
+        maxColumns: maxColumns,
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        children: [
+          for (final link in _movieJavanLinks)
+            IranDirectDownloadCard(
+              fileName: link.displayTitle(widget.movieTitle),
+              server: 'MovieJavan',
+              size: link.size,
+              qualitySource: link.quality,
+              accentColor: mainColor,
+              margin: EdgeInsets.zero,
+              onDownload: () => _launchUrl(link.url),
+              onCopy: () => _copyToClipboard(link.url),
+            ),
+        ],
+      ),
     ];
   }
 
